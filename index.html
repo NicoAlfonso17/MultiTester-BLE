@@ -98,18 +98,21 @@
             <label class="text-[10px] text-slate-400 block mb-0.5">Unidad</label>
             <input type="text" id="simUnitLabel" value="m" maxlength="8"
               oninput="saveScaleSettings(); syncSimFromMa()"
+              onchange="pushScalesToEsp32()"
               class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-emerald-300" />
           </div>
           <div>
             <label class="text-[10px] text-slate-400 block mb-0.5">Mín (4 mA)</label>
             <input type="number" id="simScaleMin" step="any" value="0"
               oninput="saveScaleSettings(); syncSimFromMa()"
+              onchange="pushScalesToEsp32()"
               class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
           </div>
           <div>
             <label class="text-[10px] text-slate-400 block mb-0.5">Máx (20 mA)</label>
             <input type="number" id="simScaleMax" step="any" value="50"
               oninput="saveScaleSettings(); syncSimFromMa()"
+              onchange="pushScalesToEsp32()"
               class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
           </div>
         </div>
@@ -180,18 +183,21 @@
             <label class="text-[10px] text-slate-400 block mb-0.5">Unidad</label>
             <input type="text" id="readUnitLabel" value="L/s" maxlength="8"
               oninput="saveScaleSettings(); refreshInaScaledDisplay()"
+              onchange="pushScalesToEsp32()"
               class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-teal-300" />
           </div>
           <div>
             <label class="text-[10px] text-slate-400 block mb-0.5">Mín (4 mA)</label>
             <input type="number" id="readScaleMin" step="any" value="0"
               oninput="saveScaleSettings(); refreshInaScaledDisplay()"
+              onchange="pushScalesToEsp32()"
               class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
           </div>
           <div>
             <label class="text-[10px] text-slate-400 block mb-0.5">Máx (20 mA)</label>
             <input type="number" id="readScaleMax" step="any" value="150"
               oninput="saveScaleSettings(); refreshInaScaledDisplay()"
+              onchange="pushScalesToEsp32()"
               class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
           </div>
         </div>
@@ -471,6 +477,7 @@
       document.getElementById('simScaleMax').value = maxV;
       saveScaleSettings();
       syncSimFromMa();
+      pushScalesToEsp32();
     }
 
     function setReadUnitPreset(unit, minV, maxV) {
@@ -479,6 +486,24 @@
       document.getElementById('readScaleMax').value = maxV;
       saveScaleSettings();
       refreshInaScaledDisplay();
+      pushScalesToEsp32();
+    }
+
+    async function pushScalesToEsp32() {
+      if (!rxCharacteristic) return;
+      const simUnit = (document.getElementById('simUnitLabel').value.trim() || 'mA').replace(/,/g, '.');
+      const simMin = parseFloat(document.getElementById('simScaleMin').value) || 0;
+      const simMaxVal = parseFloat(document.getElementById('simScaleMax').value);
+      const simMax = isNaN(simMaxVal) ? 50 : simMaxVal;
+
+      const readUnit = (document.getElementById('readUnitLabel').value.trim() || 'mA').replace(/,/g, '.');
+      const readMin = parseFloat(document.getElementById('readScaleMin').value) || 0;
+      const readMaxVal = parseFloat(document.getElementById('readScaleMax').value);
+      const readMax = isNaN(readMaxVal) ? 150 : readMaxVal;
+
+      await sendCmd(`SIM_SCALE:${simUnit},${simMin},${simMax}`);
+      await new Promise(r => setTimeout(r, 90));
+      await sendCmd(`READ_SCALE:${readUnit},${readMin},${readMax}`);
     }
 
     function refreshInaScaledDisplay() {
@@ -520,6 +545,8 @@
         document.getElementById('statusText').textContent = 'Conectado (BLE)';
         document.getElementById('btnConnect').textContent = 'Desconectar';
         document.getElementById('btnConnect').className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition';
+
+        await pushScalesToEsp32();
       } catch (err) {
         document.getElementById('statusText').textContent = 'Error / Cancelado';
       }
@@ -540,11 +567,36 @@
       } catch (e) {}
     }
 
-    function setQuickMa(val) {
+    function buildSimScaleCmd() {
+      const simUnit = (document.getElementById('simUnitLabel').value.trim() || 'mA').replace(/,/g, '.');
+      const simMin = parseFloat(document.getElementById('simScaleMin').value) || 0;
+      const simMaxVal = parseFloat(document.getElementById('simScaleMax').value);
+      const simMax = isNaN(simMaxVal) ? 50 : simMaxVal;
+      return `SIM_SCALE:${simUnit},${simMin},${simMax}`;
+    }
+
+    function buildReadScaleCmd() {
+      const readUnit = (document.getElementById('readUnitLabel').value.trim() || 'mA').replace(/,/g, '.');
+      const readMin = parseFloat(document.getElementById('readScaleMin').value) || 0;
+      const readMaxVal = parseFloat(document.getElementById('readScaleMax').value);
+      const readMax = isNaN(readMaxVal) ? 150 : readMaxVal;
+      return `READ_SCALE:${readUnit},${readMin},${readMax}`;
+    }
+
+    async function setQuickMa(val) {
       document.getElementById('inputSimMa').value = val.toFixed(2);
       document.getElementById('sliderSimMa').value = val;
       syncSimFromMa();
-      sendCmd('SIM_MA:' + val.toFixed(2));
+      await sendCmd(buildSimScaleCmd());
+      await sendCmd('SIM_MA:' + val.toFixed(2));
+    }
+
+    async function applyManualSimMa() {
+      const val = parseFloat(document.getElementById('inputSimMa').value) || 4.0;
+      document.getElementById('sliderSimMa').value = Math.min(20, Math.max(4, val));
+      syncSimFromMa();
+      await sendCmd(buildSimScaleCmd());
+      await sendCmd('SIM_MA:' + val.toFixed(2));
     }
 
     function applyManualSimMa() {
