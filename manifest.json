@@ -1,0 +1,15 @@
+{
+  "name": "MultiTester BLE",
+  "short_name": "MultiTester",
+  "start_url": "/MultiTester-BLE/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
