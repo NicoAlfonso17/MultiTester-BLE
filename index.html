@@ -634,22 +634,12 @@
       const raw = document.getElementById('inputPulseCnt').value;
       const pulses = parseInt(raw, 10);
       if (isNaN(pulses) || pulses < 1) return;
-
-      const lPerPulse = parseFloat(document.getElementById('inputLitrosPorPulso').value) || 100;
-      const hz = parseFloat(document.getElementById('inputPulseHz').value) || 2.0;
-      const totalLiters = pulses * lPerPulse;
-      const m3 = totalLiters / 1000;
-      const durationSec = pulses / hz;
-
-      document.getElementById('inputVolumenLitros').value = totalLiters;
-      document.getElementById('volCalcSummary').textContent = `${m3.toFixed(2)} m³ = ${pulses} pulsos (${durationSec.toFixed(1)}s)`;
       updateFlowLabelOnly();
     }
 
     function applyManualPulseCount() {
       const pulses = Math.max(1, parseInt(document.getElementById('inputPulseCnt').value, 10) || 1);
       document.getElementById('inputPulseCnt').value = pulses;
-      previewManualPulseCount();
       sendCmd('PULSE_CNT:' + pulses);
     }
 
@@ -657,6 +647,40 @@
       const hz = parseFloat(document.getElementById('inputPulseHz').value) || 2.0;
       const pulses = Math.max(1, parseInt(document.getElementById('inputPulseCnt').value, 10) || 1);
       document.getElementById('inputPulseCnt').value = pulses;
+      await sendCmd('PULSE_HZ:' + hz);
+      await new Promise(r => setTimeout(r, 40));
+      await sendCmd('PULSE_CNT:' + pulses);
+      await new Promise(r => setTimeout(r, 40));
+      await sendCmd('PULSE_FIRE');
+    }
+
+    function setQuickVolumePreset(lPerPulse, targetLiters) {
+      document.getElementById('inputLitrosPorPulso').value = lPerPulse;
+      document.getElementById('inputVolumenLitros').value = targetLiters;
+      recalcVolumePulses();
+    }
+
+    function getCalculatedVolumePulses() {
+      const lPerPulse = parseFloat(document.getElementById('inputLitrosPorPulso').value) || 100;
+      const targetLiters = parseFloat(document.getElementById('inputVolumenLitros').value) || 0;
+      return Math.max(1, Math.round(targetLiters / lPerPulse));
+    }
+
+    function recalcVolumePulses() {
+      const targetLiters = parseFloat(document.getElementById('inputVolumenLitros').value) || 0;
+      const hz = parseFloat(document.getElementById('inputPulseHz').value) || 2.0;
+      const pulses = getCalculatedVolumePulses();
+      const m3 = targetLiters / 1000;
+      const durationSec = pulses / hz;
+
+      document.getElementById('volCalcSummary').textContent = `${m3.toFixed(2)} m³ = ${pulses} pulsos (${durationSec.toFixed(1)}s)`;
+      updateFlowLabelOnly();
+    }
+
+    async function fireCalculatedVolume() {
+      recalcVolumePulses();
+      const hz = parseFloat(document.getElementById('inputPulseHz').value) || 2.0;
+      const pulses = getCalculatedVolumePulses();
       await sendCmd('PULSE_HZ:' + hz);
       await new Promise(r => setTimeout(r, 40));
       await sendCmd('PULSE_CNT:' + pulses);
