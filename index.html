@@ -237,15 +237,19 @@
         </div>
         <div>
           <label class="text-[11px] text-slate-400 block mb-1">Pulsos por Ráfaga</label>
-          <input type="number" id="inputPulseCnt" step="1" min="1" max="9999" value="10"
-            oninput="onManualPulseCountInput()"
-            onchange="sendCmd('PULSE_CNT:' + this.value)"
-            class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold" />
+          <div class="flex gap-1.5">
+            <input type="number" id="inputPulseCnt" step="1" min="1" max="9999" value="10"
+              oninput="previewManualPulseCount()"
+              class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-white" />
+            <button onclick="applyManualPulseCount()" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-xs text-white shrink-0">
+              OK
+            </button>
+          </div>
         </div>
       </div>
 
       <div class="grid grid-cols-3 gap-2">
-        <button onclick="sendCmd('PULSE_FIRE')" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+        <button onclick="fireBurstWithCurrentCount()" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
           Disparar Ráfaga
         </button>
         <button id="btnPulseCont" onclick="togglePulseCont()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-xs">
@@ -626,8 +630,11 @@
       document.getElementById('volFlowEquivalent').textContent = `${flowLs.toFixed(1)} L/s (${flowM3h.toFixed(1)} m³/h)`;
     }
 
-    function onManualPulseCountInput() {
-      const pulses = Math.max(1, parseInt(document.getElementById('inputPulseCnt').value, 10) || 1);
+    function previewManualPulseCount() {
+      const raw = document.getElementById('inputPulseCnt').value;
+      const pulses = parseInt(raw, 10);
+      if (isNaN(pulses) || pulses < 1) return;
+
       const lPerPulse = parseFloat(document.getElementById('inputLitrosPorPulso').value) || 100;
       const hz = parseFloat(document.getElementById('inputPulseHz').value) || 2.0;
       const totalLiters = pulses * lPerPulse;
@@ -637,6 +644,30 @@
       document.getElementById('inputVolumenLitros').value = totalLiters;
       document.getElementById('volCalcSummary').textContent = `${m3.toFixed(2)} m³ = ${pulses} pulsos (${durationSec.toFixed(1)}s)`;
       updateFlowLabelOnly();
+    }
+
+    function applyManualPulseCount() {
+      const pulses = Math.max(1, parseInt(document.getElementById('inputPulseCnt').value, 10) || 1);
+      document.getElementById('inputPulseCnt').value = pulses;
+      previewManualPulseCount();
+      sendCmd('PULSE_CNT:' + pulses);
+    }
+
+    async function fireBurstWithCurrentCount() {
+      const hz = parseFloat(document.getElementById('inputPulseHz').value) || 2.0;
+      const pulses = Math.max(1, parseInt(document.getElementById('inputPulseCnt').value, 10) || 1);
+      document.getElementById('inputPulseCnt').value = pulses;
+      await sendCmd('PULSE_HZ:' + hz);
+      await new Promise(r => setTimeout(r, 40));
+      await sendCmd('PULSE_CNT:' + pulses);
+      await new Promise(r => setTimeout(r, 40));
+      await sendCmd('PULSE_FIRE');
+    }
+
+    function setQuickVolumePreset(lPerPulse, targetLiters) {
+      document.getElementById('inputLitrosPorPulso').value = lPerPulse;
+      document.getElementById('inputVolumenLitros').value = targetLiters;
+      recalcVolumePulses();
     }
 
     function recalcVolumePulses() {
