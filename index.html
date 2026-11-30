@@ -3,13 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MultiTester ESP32 </title>
+  <title>MultiTester ESP32 — Control Remoto BLE</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/jpeg" href="icon.jpg?v=2" />
   <link rel="apple-touch-icon" href="icon.jpg?v=2" />
-  <meta name="theme-color" content="#0f172a" />
-  <link rel="icon" type="image/jpeg" href="icon.jpg" />
-  <link rel="apple-touch-icon" href="icon.jpg" />
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -74,7 +71,7 @@
       <button onclick="sendCmd('MODE:5')" id="tabM5" class="mode-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">CALIB</button>
     </section>
 
-    <!-- PANEL 1: SIMULADOR 4-20 mA -->
+    <!-- PANEL 1: SIMULADOR 4-20 mA CON ESCALADO PROPIO -->
     <section id="panelSim" class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
       <div class="flex items-center justify-between">
         <h2 class="text-sm font-bold text-emerald-400">1. Simulador Lazo 4–20 mA</h2>
@@ -83,47 +80,132 @@
         </button>
       </div>
 
-      <div class="flex items-center gap-2">
-        <input type="number" id="inputSimMa" step="0.01" min="0" max="21" value="4.00"
-          class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 font-mono text-lg font-bold text-white focus:outline-none focus:border-emerald-500" />
-        <button onclick="applyManualSimMa()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white">
-          Fijar mA
-        </button>
+      <!-- Configuración de Escala de Ingeniería del Simulador -->
+      <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-slate-300">Escala Simulador (4–20 mA)</span>
+          <div class="flex gap-1">
+            <button onclick="setSimUnitPreset('mA', 4, 20)"   class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">mA</button>
+            <button onclick="setSimUnitPreset('m', 0, 50)"    class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-emerald-400">m</button>
+            <button onclick="setSimUnitPreset('L/s', 0, 100)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-cyan-400">L/s</button>
+            <button onclick="setSimUnitPreset('m³/h', 0, 360)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-cyan-400">m³/h</button>
+            <button onclick="setSimUnitPreset('bar', 0, 10)"  class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-amber-400">bar</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-0.5">Unidad</label>
+            <input type="text" id="simUnitLabel" value="m" maxlength="8"
+              oninput="saveScaleSettings(); syncSimFromMa()"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-emerald-300" />
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-0.5">Mín (4 mA)</label>
+            <input type="number" id="simScaleMin" step="any" value="0"
+              oninput="saveScaleSettings(); syncSimFromMa()"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-0.5">Máx (20 mA)</label>
+            <input type="number" id="simScaleMax" step="any" value="50"
+              oninput="saveScaleSettings(); syncSimFromMa()"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
+          </div>
+        </div>
       </div>
 
-      <input type="range" id="sliderSimMa" min="4" max="20" step="0.1" value="4"
-        oninput="document.getElementById('inputSimMa').value = parseFloat(this.value).toFixed(2)"
-        onchange="sendCmd('SIM_MA:' + this.value)"
+      <!-- Entrada Bidireccional: Por Valor Escalado o Por mA -->
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-emerald-400 font-semibold block mb-1">Valor Simulado (<span id="lblSimEngUnit">m</span>)</label>
+          <div class="flex gap-1.5">
+            <input type="number" id="inputSimEng" step="any" value="0.00"
+              oninput="previewSimFromEng()"
+              class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-emerald-500/40 font-mono text-base font-bold text-emerald-300 focus:outline-none focus:border-emerald-400" />
+            <button onclick="applyManualSimEng()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shrink-0">
+              OK
+            </button>
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400 font-semibold block mb-1">Corriente Lazo (mA)</label>
+          <div class="flex gap-1.5">
+            <input type="number" id="inputSimMa" step="0.01" min="0" max="21" value="4.00"
+              oninput="syncSimFromMa()"
+              class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-base font-bold text-white focus:outline-none focus:border-emerald-500" />
+            <button onclick="applyManualSimMa()" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-xs text-white shrink-0">
+              mA
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <input type="range" id="sliderSimMa" min="4" max="20" step="0.05" value="4"
+        oninput="onSimSliderInput(this.value)"
+        onchange="sendCmd('SIM_MA:' + parseFloat(this.value).toFixed(2))"
         class="w-full accent-emerald-500 h-2 bg-slate-800 rounded-lg cursor-pointer" />
 
-      <div class="grid grid-cols-5 gap-1.5">
-        <button onclick="setQuickMa(4)"  class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">4 mA<br><span class="text-[10px] text-slate-400">0%</span></button>
-        <button onclick="setQuickMa(8)"  class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">8 mA<br><span class="text-[10px] text-slate-400">25%</span></button>
-        <button onclick="setQuickMa(12)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">12 mA<br><span class="text-[10px] text-slate-400">50%</span></button>
-        <button onclick="setQuickMa(16)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">16 mA<br><span class="text-[10px] text-slate-400">75%</span></button>
-        <button onclick="setQuickMa(20)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">20 mA<br><span class="text-[10px] text-slate-400">100%</span></button>
+      <div class="grid grid-cols-5 gap-1.5" id="simQuickButtons">
+        <button onclick="setQuickMa(4)"  class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">4 mA<br><span id="qSim0" class="text-[10px] text-emerald-400">0 m</span></button>
+        <button onclick="setQuickMa(8)"  class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">8 mA<br><span id="qSim25" class="text-[10px] text-emerald-400">12.5 m</span></button>
+        <button onclick="setQuickMa(12)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">12 mA<br><span id="qSim50" class="text-[10px] text-emerald-400">25 m</span></button>
+        <button onclick="setQuickMa(16)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">16 mA<br><span id="qSim75" class="text-[10px] text-emerald-400">37.5 m</span></button>
+        <button onclick="setQuickMa(20)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">20 mA<br><span id="qSim100" class="text-[10px] text-emerald-400">50 m</span></button>
       </div>
     </section>
 
-    <!-- PANEL 2: LECTOR INA219 Y AUTOCALIBRACIÓN -->
+    <!-- PANEL 2: LECTOR INA219 CON ESCALADO PROPIO -->
     <section id="panelRead" class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
       <div class="flex items-center justify-between">
         <h2 class="text-sm font-bold text-teal-400">2. Lector INA219 & Autocalibración</h2>
         <span id="calBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">CAL: DEF</span>
       </div>
 
-      <div class="grid grid-cols-3 gap-2 text-center">
-        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-          <div class="text-[10px] text-slate-400">CORRIENTE</div>
-          <div class="text-base font-mono font-bold text-teal-400" id="valInaMa">0.00 mA</div>
+      <!-- Configuración de Escala de Ingeniería Independiente para el Lector INA219 -->
+      <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-slate-300">Escala Lector INA219</span>
+          <div class="flex gap-1">
+            <button onclick="setReadUnitPreset('mA', 4, 20)"    class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">mA</button>
+            <button onclick="setReadUnitPreset('L/s', 0, 150)"  class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-teal-400">L/s</button>
+            <button onclick="setReadUnitPreset('m³/h', 0, 500)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-teal-400">m³/h</button>
+            <button onclick="setReadUnitPreset('m', 0, 50)"     class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-emerald-400">m</button>
+            <button onclick="setReadUnitPreset('bar', 0, 10)"   class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-amber-400">bar</button>
+          </div>
         </div>
-        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-          <div class="text-[10px] text-slate-400">VOLTAJE LAZO</div>
-          <div class="text-base font-mono font-bold text-white" id="valInaV">0.00 V</div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-0.5">Unidad</label>
+            <input type="text" id="readUnitLabel" value="L/s" maxlength="8"
+              oninput="saveScaleSettings(); refreshInaScaledDisplay()"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-teal-300" />
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-0.5">Mín (4 mA)</label>
+            <input type="number" id="readScaleMin" step="any" value="0"
+              oninput="saveScaleSettings(); refreshInaScaledDisplay()"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-0.5">Máx (20 mA)</label>
+            <input type="number" id="readScaleMax" step="any" value="150"
+              oninput="saveScaleSettings(); refreshInaScaledDisplay()"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
+          </div>
         </div>
-        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-          <div class="text-[10px] text-slate-400">SPAN 4-20</div>
-          <div class="text-base font-mono font-bold text-emerald-400" id="valInaPct">0.0 %</div>
+      </div>
+
+      <!-- Lectura Escalada Principal + Detalles Eléctricos -->
+      <div class="p-3 rounded-xl bg-slate-950 border border-teal-500/30 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-mono uppercase text-slate-400">Valor Medido Escalado</div>
+          <div class="text-2xl font-mono font-bold text-teal-300" id="valInaEng">0.00 L/s</div>
+        </div>
+        <div class="text-right font-mono">
+          <div class="text-sm font-bold text-white" id="valInaMa">0.00 mA</div>
+          <div class="text-[11px] text-slate-400"><span id="valInaV">0.00 V</span> • <span id="valInaPct" class="text-emerald-400">0.0%</span></div>
         </div>
       </div>
 
@@ -170,7 +252,7 @@
       <div class="pt-3 border-t border-slate-800 space-y-2.5">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-amber-300">Simulador por Volumen (K-Factor)</span>
-          <span id="volCalcSummary" class="text-[11px] font-mono text-emerald-400 font-bold">1000 L = 10 pulsos</span>
+          <span id="volCalcSummary" class="text-[11px] font-mono text-emerald-400 font-bold">1.00 m³ = 10 pulsos</span>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
@@ -189,16 +271,16 @@
         </div>
 
         <div class="grid grid-cols-4 gap-1.5">
-          <button onclick="setQuickVolumePreset(10, 100)"   class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">10 L/p<br><span class="text-slate-400">100 L</span></button>
-          <button onclick="setQuickVolumePreset(100, 1000)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-amber-300 border border-amber-500/30">100 L/p<br><span class="text-slate-400">1 m³</span></button>
-          <button onclick="setQuickVolumePreset(100, 5000)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">100 L/p<br><span class="text-slate-400">5 m³</span></button>
+          <button onclick="setQuickVolumePreset(10, 100)"    class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">10 L/p<br><span class="text-slate-400">100 L</span></button>
+          <button onclick="setQuickVolumePreset(100, 1000)"  class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-amber-300 border border-amber-500/30">100 L/p<br><span class="text-slate-400">1 m³</span></button>
+          <button onclick="setQuickVolumePreset(100, 5000)"  class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">100 L/p<br><span class="text-slate-400">5 m³</span></button>
           <button onclick="setQuickVolumePreset(1000, 10000)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">1 m³/p<br><span class="text-slate-400">10 m³</span></button>
         </div>
 
         <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-[11px] font-mono">
           <div>
             <div class="text-slate-400">Caudal Simulado:</div>
-            <div id="volFlowEquivalent" class="text-white font-bold">200.0 L/s (720 m³/h)</div>
+            <div id="volFlowEquivalent" class="text-white font-bold">200.0 L/s (720.0 m³/h)</div>
           </div>
           <button onclick="fireCalculatedVolume()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-sans font-bold text-xs shrink-0 shadow">
             Enviar Volumen
@@ -281,7 +363,134 @@
     let txCharacteristic = null;
     let simOnState = true;
     let pulseContState = false;
+    let lastInaMaValue = 0.0;
 
+    // --- Utilidades de Escalado Lineal Independiente ---
+    function maToScaled(ma, minVal, maxVal) {
+      const span = maxVal - minVal;
+      return minVal + ((ma - 4.0) / 16.0) * span;
+    }
+
+    function scaledToMa(engVal, minVal, maxVal) {
+      const span = maxVal - minVal;
+      if (Math.abs(span) < 1e-9) return 4.0;
+      const ma = 4.0 + ((engVal - minVal) / span) * 16.0;
+      return Math.min(21.0, Math.max(0.0, ma));
+    }
+
+    function formatEngNumber(val) {
+      const abs = Math.abs(val);
+      if (abs >= 1000) return val.toFixed(1);
+      if (abs >= 10) return val.toFixed(2);
+      return val.toFixed(3).replace(/\.?0+$/, '') || '0';
+    }
+
+    function saveScaleSettings() {
+      try {
+        localStorage.setItem('mt_scales_v1', JSON.stringify({
+          simUnit: document.getElementById('simUnitLabel').value,
+          simMin: parseFloat(document.getElementById('simScaleMin').value),
+          simMax: parseFloat(document.getElementById('simScaleMax').value),
+          readUnit: document.getElementById('readUnitLabel').value,
+          readMin: parseFloat(document.getElementById('readScaleMin').value),
+          readMax: parseFloat(document.getElementById('readScaleMax').value)
+        }));
+      } catch (e) {}
+    }
+
+    function loadScaleSettings() {
+      try {
+        const raw = localStorage.getItem('mt_scales_v1');
+        if (!raw) return;
+        const s = JSON.parse(raw);
+        if (s.simUnit !== undefined) document.getElementById('simUnitLabel').value = s.simUnit;
+        if (!isNaN(s.simMin)) document.getElementById('simScaleMin').value = s.simMin;
+        if (!isNaN(s.simMax)) document.getElementById('simScaleMax').value = s.simMax;
+        if (s.readUnit !== undefined) document.getElementById('readUnitLabel').value = s.readUnit;
+        if (!isNaN(s.readMin)) document.getElementById('readScaleMin').value = s.readMin;
+        if (!isNaN(s.readMax)) document.getElementById('readScaleMax').value = s.readMax;
+      } catch (e) {}
+    }
+
+    function updateSimQuickLabels() {
+      const unit = document.getElementById('simUnitLabel').value.trim() || 'u';
+      const minV = parseFloat(document.getElementById('simScaleMin').value) || 0;
+      const maxV = parseFloat(document.getElementById('simScaleMax').value);
+      const effectiveMax = isNaN(maxV) ? 50 : maxV;
+
+      document.getElementById('lblSimEngUnit').textContent = unit;
+      const pts = [
+        ['qSim0', 4],
+        ['qSim25', 8],
+        ['qSim50', 12],
+        ['qSim75', 16],
+        ['qSim100', 20]
+      ];
+      pts.forEach(([id, ma]) => {
+        const v = maToScaled(ma, minV, effectiveMax);
+        document.getElementById(id).textContent = `${formatEngNumber(v)} ${unit}`;
+      });
+    }
+
+    function syncSimFromMa() {
+      updateSimQuickLabels();
+      const ma = parseFloat(document.getElementById('inputSimMa').value) || 4.0;
+      const minV = parseFloat(document.getElementById('simScaleMin').value) || 0;
+      const maxV = parseFloat(document.getElementById('simScaleMax').value);
+      const effectiveMax = isNaN(maxV) ? 50 : maxV;
+      const eng = maToScaled(ma, minV, effectiveMax);
+      document.getElementById('inputSimEng').value = eng.toFixed(2);
+    }
+
+    function previewSimFromEng() {
+      const eng = parseFloat(document.getElementById('inputSimEng').value);
+      if (isNaN(eng)) return;
+      const minV = parseFloat(document.getElementById('simScaleMin').value) || 0;
+      const maxV = parseFloat(document.getElementById('simScaleMax').value);
+      const effectiveMax = isNaN(maxV) ? 50 : maxV;
+      const ma = scaledToMa(eng, minV, effectiveMax);
+      document.getElementById('inputSimMa').value = ma.toFixed(2);
+      document.getElementById('sliderSimMa').value = Math.min(20, Math.max(4, ma));
+    }
+
+    function applyManualSimEng() {
+      previewSimFromEng();
+      const ma = parseFloat(document.getElementById('inputSimMa').value) || 4.0;
+      sendCmd('SIM_MA:' + ma.toFixed(2));
+    }
+
+    function onSimSliderInput(sliderVal) {
+      const ma = parseFloat(sliderVal);
+      document.getElementById('inputSimMa').value = ma.toFixed(2);
+      syncSimFromMa();
+    }
+
+    function setSimUnitPreset(unit, minV, maxV) {
+      document.getElementById('simUnitLabel').value = unit;
+      document.getElementById('simScaleMin').value = minV;
+      document.getElementById('simScaleMax').value = maxV;
+      saveScaleSettings();
+      syncSimFromMa();
+    }
+
+    function setReadUnitPreset(unit, minV, maxV) {
+      document.getElementById('readUnitLabel').value = unit;
+      document.getElementById('readScaleMin').value = minV;
+      document.getElementById('readScaleMax').value = maxV;
+      saveScaleSettings();
+      refreshInaScaledDisplay();
+    }
+
+    function refreshInaScaledDisplay() {
+      const unit = document.getElementById('readUnitLabel').value.trim() || 'u';
+      const minV = parseFloat(document.getElementById('readScaleMin').value) || 0;
+      const maxV = parseFloat(document.getElementById('readScaleMax').value);
+      const effectiveMax = isNaN(maxV) ? 150 : maxV;
+      const scaledVal = maToScaled(lastInaMaValue, minV, effectiveMax);
+      document.getElementById('valInaEng').textContent = `${scaledVal.toFixed(2)} ${unit}`;
+    }
+
+    // --- Conexión Bluetooth Low Energy ---
     async function toggleBleConnection() {
       if (bleDevice && bleDevice.gatt.connected) {
         bleDevice.gatt.disconnect();
@@ -334,12 +543,14 @@
     function setQuickMa(val) {
       document.getElementById('inputSimMa').value = val.toFixed(2);
       document.getElementById('sliderSimMa').value = val;
+      syncSimFromMa();
       sendCmd('SIM_MA:' + val.toFixed(2));
     }
 
     function applyManualSimMa() {
       const val = parseFloat(document.getElementById('inputSimMa').value) || 4.0;
       document.getElementById('sliderSimMa').value = Math.min(20, Math.max(4, val));
+      syncSimFromMa();
       sendCmd('SIM_MA:' + val.toFixed(2));
     }
 
@@ -406,10 +617,12 @@
         document.getElementById('btnSimToggle').textContent = simOnState ? 'SALIDA: ON' : 'SALIDA: OFF';
         document.getElementById('calBadge').textContent = d.cal === 1 ? 'CAL: AUTO NVS' : 'CAL: DEF';
 
+        lastInaMaValue = d.ina;
         document.getElementById('valInaMa').textContent = `${d.ina.toFixed(2)} mA`;
         document.getElementById('valInaV').textContent = `${d.vbus.toFixed(2)} V`;
         const spanPct = Math.max(0, Math.min(100, ((d.ina - 4) / 16) * 100));
-        document.getElementById('valInaPct').textContent = `${spanPct.toFixed(1)} %`;
+        document.getElementById('valInaPct').textContent = `${spanPct.toFixed(1)}%`;
+        refreshInaScaledDisplay();
 
         pulseContState = d.pc === 1;
         document.getElementById('valPulseTotal').textContent = d.pt;
@@ -418,12 +631,24 @@
           : 'py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-xs';
         recalcVolumePulses();
 
-        // Actualizar espejo OLED
+        // Actualizar espejo OLED con unidades escaladas en vivo
+        const simUnit = document.getElementById('simUnitLabel').value.trim() || 'mA';
+        const simMin = parseFloat(document.getElementById('simScaleMin').value) || 0;
+        const simMax = parseFloat(document.getElementById('simScaleMax').value);
+        const simScaled = maToScaled(d.sim, simMin, isNaN(simMax) ? 50 : simMax);
+
+        const readUnit = document.getElementById('readUnitLabel').value.trim() || 'mA';
+        const readMin = parseFloat(document.getElementById('readScaleMin').value) || 0;
+        const readMax = parseFloat(document.getElementById('readScaleMax').value);
+        const readScaled = maToScaled(d.ina, readMin, isNaN(readMax) ? 150 : readMax);
+
         if (d.m === 1) {
-          document.getElementById('oledPrimary').textContent = simOnState ? `${d.sim.toFixed(2)} mA` : 'OFF (0.00 mA)';
+          document.getElementById('oledPrimary').textContent = simOnState
+            ? `${d.sim.toFixed(2)} mA (${simScaled.toFixed(2)} ${simUnit})`
+            : 'OFF (0.00 mA)';
           document.getElementById('oledSecondary').textContent = `DAC: ${d.dac} | Span: ${(((d.sim - 4) / 16) * 100).toFixed(0)}%`;
         } else if (d.m === 2) {
-          document.getElementById('oledPrimary').textContent = `${d.ina.toFixed(2)} mA`;
+          document.getElementById('oledPrimary').textContent = `${readScaled.toFixed(2)} ${readUnit} (${d.ina.toFixed(2)} mA)`;
           document.getElementById('oledSecondary').textContent = `V Lazo: ${d.vbus.toFixed(2)} V | Span: ${spanPct.toFixed(1)}%`;
         } else if (d.m === 3) {
           document.getElementById('oledPrimary').textContent = `${d.pt} pulsos`;
@@ -444,6 +669,17 @@
         }
       } catch (e) {}
     }
+
+    // Inicializar escalas guardadas al abrir la app
+    window.addEventListener('DOMContentLoaded', () => {
+      loadScaleSettings();
+      syncSimFromMa();
+      refreshInaScaledDisplay();
+      recalcVolumePulses();
+    });
   </script>
 </body>
 </html>
+```
+
+Ya tienes **`remote.html`** actualizado con escalamiento independiente para el **Simulador 4–20 mA** y para el **Lector INA219** (con memoria persistente en el navegador para que tus rangos queden guardados). Solo tienes que copiar todo el contenido de `remote.html` en tu `index.html` de GitHub (`Edit this file` $\rightarrow$ `Commit changes`) y recargar en tu teléfono.
