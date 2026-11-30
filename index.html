@@ -231,12 +231,14 @@
         <div>
           <label class="text-[11px] text-slate-400 block mb-1">Frecuencia (Hz)</label>
           <input type="number" id="inputPulseHz" step="0.5" min="0.5" max="50" value="2.0"
+            oninput="updateFlowLabelOnly()"
             onchange="sendCmd('PULSE_HZ:' + this.value)"
             class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold" />
         </div>
         <div>
           <label class="text-[11px] text-slate-400 block mb-1">Pulsos por Ráfaga</label>
           <input type="number" id="inputPulseCnt" step="1" min="1" max="9999" value="10"
+            oninput="onManualPulseCountInput()"
             onchange="sendCmd('PULSE_CNT:' + this.value)"
             class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold" />
         </div>
@@ -616,6 +618,27 @@
       sendCmd('PULSE_MODE:' + (pulseContState ? 1 : 0));
     }
 
+    function updateFlowLabelOnly() {
+      const lPerPulse = parseFloat(document.getElementById('inputLitrosPorPulso').value) || 100;
+      const hz = parseFloat(document.getElementById('inputPulseHz').value) || 2.0;
+      const flowLs = lPerPulse * hz;
+      const flowM3h = (flowLs * 3600) / 1000;
+      document.getElementById('volFlowEquivalent').textContent = `${flowLs.toFixed(1)} L/s (${flowM3h.toFixed(1)} m³/h)`;
+    }
+
+    function onManualPulseCountInput() {
+      const pulses = Math.max(1, parseInt(document.getElementById('inputPulseCnt').value, 10) || 1);
+      const lPerPulse = parseFloat(document.getElementById('inputLitrosPorPulso').value) || 100;
+      const hz = parseFloat(document.getElementById('inputPulseHz').value) || 2.0;
+      const totalLiters = pulses * lPerPulse;
+      const m3 = totalLiters / 1000;
+      const durationSec = pulses / hz;
+
+      document.getElementById('inputVolumenLitros').value = totalLiters;
+      document.getElementById('volCalcSummary').textContent = `${m3.toFixed(2)} m³ = ${pulses} pulsos (${durationSec.toFixed(1)}s)`;
+      updateFlowLabelOnly();
+    }
+
     function recalcVolumePulses() {
       const lPerPulse = parseFloat(document.getElementById('inputLitrosPorPulso').value) || 100;
       const targetLiters = parseFloat(document.getElementById('inputVolumenLitros').value) || 0;
@@ -624,19 +647,10 @@
       const pulses = Math.max(1, Math.round(targetLiters / lPerPulse));
       const m3 = targetLiters / 1000;
       const durationSec = pulses / hz;
-      const flowLs = lPerPulse * hz;
-      const flowM3h = (flowLs * 3600) / 1000;
 
       document.getElementById('inputPulseCnt').value = pulses;
       document.getElementById('volCalcSummary').textContent = `${m3.toFixed(2)} m³ = ${pulses} pulsos (${durationSec.toFixed(1)}s)`;
-      document.getElementById('volFlowEquivalent').textContent = `${flowLs.toFixed(1)} L/s (${flowM3h.toFixed(1)} m³/h)`;
-    }
-
-    function setQuickVolumePreset(lPerPulse, targetLiters) {
-      document.getElementById('inputLitrosPorPulso').value = lPerPulse;
-      document.getElementById('inputVolumenLitros').value = targetLiters;
-      recalcVolumePulses();
-      const pulses = document.getElementById('inputPulseCnt').value;
+      updateFlowLabelOnly();
       sendCmd('PULSE_CNT:' + pulses);
     }
 
@@ -681,7 +695,7 @@
         document.getElementById('btnPulseCont').className = pulseContState
           ? 'py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs'
           : 'py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-xs';
-        recalcVolumePulses();
+        updateFlowLabelOnly();
 
         // Actualizar espejo OLED con unidades escaladas en vivo
         const simUnit = document.getElementById('simUnitLabel').value.trim() || 'mA';
