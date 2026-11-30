@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MultiTester ESP32 — Control Remoto BLE</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans select-none">
+
+  <!-- Barra Superior de Conexión BLE y Batería -->
+  <header class="bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3 sticky top-0 z-20">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" id="statusDot"></span>
+          <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400" id="statusText">Desconectado</span>
+        </div>
+        <h1 class="text-base font-bold text-white tracking-tight">MultiTester BLE</h1>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono text-emerald-400" id="batBadge">
+          --.- V
+        </div>
+        <button id="btnConnect" onclick="toggleBleConnection()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold shadow-lg shadow-emerald-950/50 transition">
+          Conectar BT
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Pantalla Espejo OLED en Tiempo Real -->
+  <main class="max-w-lg w-full mx-auto px-4 py-4 flex-1 space-y-4">
+
+    <section class="p-4 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-2">
+      <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
+        <span>ESPEJO OLED EN VIVO</span>
+        <span id="oledModeBadge" class="px-2 py-0.5 rounded bg-slate-800 text-emerald-400 font-bold">MENÚ</span>
+      </div>
+      <div class="p-3.5 rounded-xl bg-black border-2 border-cyan-500/40 font-mono text-cyan-300 shadow-inner space-y-1">
+        <div class="text-2xl font-bold tracking-tight text-white" id="oledPrimary">MultiTester ESP32</div>
+        <div class="text-xs text-cyan-400" id="oledSecondary">Conecta por Bluetooth para sincronizar</div>
+      </div>
+    </section>
+
+    <!-- Selector de Modo de Operación -->
+    <section class="grid grid-cols-5 gap-1.5 bg-slate-900 p-1.5 rounded-2xl border border-slate-800">
+      <button onclick="sendCmd('MODE:1')" id="tabM1" class="mode-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">SIM mA</button>
+      <button onclick="sendCmd('MODE:2')" id="tabM2" class="mode-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">INA219</button>
+      <button onclick="sendCmd('MODE:3')" id="tabM3" class="mode-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">PULSOS</button>
+      <button onclick="sendCmd('MODE:4')" id="tabM4" class="mode-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">RS-485</button>
+      <button onclick="sendCmd('MODE:5')" id="tabM5" class="mode-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">CALIB</button>
+    </section>
+
+    <!-- PANEL 1: SIMULADOR 4-20 mA -->
+    <section id="panelSim" class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-emerald-400">1. Simulador Lazo 4–20 mA</h2>
+        <button id="btnSimToggle" onclick="toggleSimOutput()" class="px-3 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+          SALIDA: ON
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <input type="number" id="inputSimMa" step="0.01" min="0" max="21" value="4.00"
+          class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 font-mono text-lg font-bold text-white focus:outline-none focus:border-emerald-500" />
+        <button onclick="applyManualSimMa()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white">
+          Fijar mA
+        </button>
+      </div>
+
+      <input type="range" id="sliderSimMa" min="4" max="20" step="0.1" value="4"
+        oninput="document.getElementById('inputSimMa').value = parseFloat(this.value).toFixed(2)"
+        onchange="sendCmd('SIM_MA:' + this.value)"
+        class="w-full accent-emerald-500 h-2 bg-slate-800 rounded-lg cursor-pointer" />
+
+      <div class="grid grid-cols-5 gap-1.5">
+        <button onclick="setQuickMa(4)"  class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">4 mA<br><span class="text-[10px] text-slate-400">0%</span></button>
+        <button onclick="setQuickMa(8)"  class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">8 mA<br><span class="text-[10px] text-slate-400">25%</span></button>
+        <button onclick="setQuickMa(12)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">12 mA<br><span class="text-[10px] text-slate-400">50%</span></button>
+        <button onclick="setQuickMa(16)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">16 mA<br><span class="text-[10px] text-slate-400">75%</span></button>
+        <button onclick="setQuickMa(20)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">20 mA<br><span class="text-[10px] text-slate-400">100%</span></button>
+      </div>
+    </section>
+
+    <!-- PANEL 2: LECTOR INA219 Y AUTOCALIBRACIÓN -->
+    <section id="panelRead" class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-teal-400">2. Lector INA219 & Autocalibración</h2>
+        <span id="calBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">CAL: DEF</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="text-[10px] text-slate-400">CORRIENTE</div>
+          <div class="text-base font-mono font-bold text-teal-400" id="valInaMa">0.00 mA</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="text-[10px] text-slate-400">VOLTAJE LAZO</div>
+          <div class="text-base font-mono font-bold text-white" id="valInaV">0.00 V</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="text-[10px] text-slate-400">SPAN 4-20</div>
+          <div class="text-base font-mono font-bold text-emerald-400" id="valInaPct">0.0 %</div>
+        </div>
+      </div>
+
+      <button onclick="sendCmd('CAL_RUN')" class="w-full py-2.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition">
+        Ejecutar Autocalibración 4–20 mA (Lazo Cerrado)
+      </button>
+    </section>
+
+    <!-- PANEL 3: GENERADOR DE PULSOS NPN -->
+    <section id="panelPulse" class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-amber-400">3. Generador de Pulsos NPN</h2>
+        <span class="font-mono text-xs text-slate-300">Total: <strong id="valPulseTotal" class="text-amber-400">0</strong></span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-slate-400 block mb-1">Frecuencia (Hz)</label>
+          <input type="number" id="inputPulseHz" step="0.5" min="0.5" max="50" value="2.0"
+            onchange="sendCmd('PULSE_HZ:' + this.value)"
+            class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold" />
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400 block mb-1">Pulsos por Ráfaga</label>
+          <input type="number" id="inputPulseCnt" step="1" min="1" max="9999" value="10"
+            onchange="sendCmd('PULSE_CNT:' + this.value)"
+            class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="sendCmd('PULSE_FIRE')" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+          Disparar Ráfaga
+        </button>
+        <button id="btnPulseCont" onclick="togglePulseCont()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-xs">
+          Tren Continuo
+        </button>
+        <button onclick="sendCmd('PULSE_RST')" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">
+          Reset Cnt
+        </button>
+      </div>
+
+      <!-- Calculadora y Simulador de Volumen (Litros / Pulso) -->
+      <div class="pt-3 border-t border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-amber-300">Simulador por Volumen (K-Factor)</span>
+          <span id="volCalcSummary" class="text-[11px] font-mono text-emerald-400 font-bold">1000 L = 10 pulsos</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">Factor (Litros / Pulso)</label>
+            <input type="number" id="inputLitrosPorPulso" step="any" min="0.01" value="100"
+              oninput="recalcVolumePulses()"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-amber-300" />
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">Volumen Objetivo (Litros)</label>
+            <input type="number" id="inputVolumenLitros" step="any" min="0.1" value="1000"
+              oninput="recalcVolumePulses()"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-white" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1.5">
+          <button onclick="setQuickVolumePreset(10, 100)"   class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">10 L/p<br><span class="text-slate-400">100 L</span></button>
+          <button onclick="setQuickVolumePreset(100, 1000)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-amber-300 border border-amber-500/30">100 L/p<br><span class="text-slate-400">1 m³</span></button>
+          <button onclick="setQuickVolumePreset(100, 5000)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">100 L/p<br><span class="text-slate-400">5 m³</span></button>
+          <button onclick="setQuickVolumePreset(1000, 10000)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">1 m³/p<br><span class="text-slate-400">10 m³</span></button>
+        </div>
+
+        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-[11px] font-mono">
+          <div>
+            <div class="text-slate-400">Caudal Simulado:</div>
+            <div id="volFlowEquivalent" class="text-white font-bold">200.0 L/s (720 m³/h)</div>
+          </div>
+          <button onclick="fireCalculatedVolume()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-sans font-bold text-xs shrink-0 shadow">
+            Enviar Volumen
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 4: ESCÁNER Y LECTOR MODBUS RTU -->
+    <section id="panelModbus" class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-purple-400">4. Escáner Modbus RTU (RS-485)</h2>
+        <span id="mbFoundBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">EN ESPERA</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="text-[11px] text-slate-400 block mb-1">Registro HEX</label>
+          <input type="text" id="inputMbReg" maxlength="4" value="0708"
+            onchange="sendCmd('MB_REG:' + this.value)"
+            class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold uppercase text-purple-300" />
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400 block mb-1">Baudrate</label>
+          <select id="selMbBaud" onchange="sendCmd('MB_BAUD:' + this.value)"
+            class="w-full px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold">
+            <option value="0">4800</option>
+            <option value="1">9600</option>
+            <option value="2" selected>19200</option>
+            <option value="3">38400</option>
+            <option value="4">57600</option>
+            <option value="5">115200</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400 block mb-1">Paridad</label>
+          <select id="selMbPar" onchange="sendCmd('MB_PAR:' + this.value)"
+            class="w-full px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold">
+            <option value="0">8N1</option>
+            <option value="1" selected>8E1</option>
+            <option value="2">8O1</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="syncMbParamsAndRun('MB_SCAN_MANUAL')" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs">
+          Buscar con estos Params
+        </button>
+        <button onclick="syncMbParamsAndRun('MB_SCAN_AUTO')" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-purple-500/40 text-purple-300 font-bold text-xs">
+          AutoScan Total (1..15)
+        </button>
+      </div>
+
+      <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">Tipo de Dato:</span>
+          <select id="selMbType" onchange="sendCmd('MB_TYPE:' + this.value)" class="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-xs text-purple-300">
+            <option value="0">INT16 (1 Reg)</option>
+            <option value="1" selected>FLOAT32 (2 Reg)</option>
+            <option value="2">LONG32 (2 Reg)</option>
+            <option value="3">DOUBLE64 (4 Reg)</option>
+          </select>
+        </div>
+        <div class="flex justify-between text-slate-300"><span>FLOAT ABCD / CDAB:</span><span id="mbResFloat" class="text-white font-bold">-- / --</span></div>
+        <div class="flex justify-between text-slate-300"><span>LONG ABCD / CDAB:</span><span id="mbResLong" class="text-white font-bold">-- / --</span></div>
+        <div class="flex justify-between text-slate-300"><span>UINT16:</span><span id="mbResUint" class="text-white font-bold">--</span></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+    const RX_CHAR_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+    const TX_CHAR_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+
+    let bleDevice = null;
+    let rxCharacteristic = null;
+    let txCharacteristic = null;
+    let simOnState = true;
+    let pulseContState = false;
+
+    async function toggleBleConnection() {
+      if (bleDevice && bleDevice.gatt.connected) {
+        bleDevice.gatt.disconnect();
+        return;
+      }
+      if (!navigator.bluetooth) {
+        document.getElementById('oledSecondary').textContent = 'Usa Chrome en Android/PC para Web Bluetooth';
+        return;
+      }
+      try {
+        document.getElementById('statusText').textContent = 'Buscando...';
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: 'MultiTester' }],
+          optionalServices: [SERVICE_UUID]
+        });
+        bleDevice.addEventListener('gattserverdisconnected', onDisconnected);
+
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        rxCharacteristic = await service.getCharacteristic(RX_CHAR_UUID);
+        txCharacteristic = await service.getCharacteristic(TX_CHAR_UUID);
+
+        await txCharacteristic.startNotifications();
+        txCharacteristic.addEventListener('characteristicvaluechanged', handleTelemetry);
+
+        document.getElementById('statusDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        document.getElementById('statusText').textContent = 'Conectado (BLE)';
+        document.getElementById('btnConnect').textContent = 'Desconectar';
+        document.getElementById('btnConnect').className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition';
+      } catch (err) {
+        document.getElementById('statusText').textContent = 'Error / Cancelado';
+      }
+    }
+
+    function onDisconnected() {
+      document.getElementById('statusDot').className = 'w-2 h-2 rounded-full bg-rose-500';
+      document.getElementById('statusText').textContent = 'Desconectado';
+      document.getElementById('btnConnect').textContent = 'Conectar BT';
+      document.getElementById('btnConnect').className = 'px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition';
+    }
+
+    async function sendCmd(cmd) {
+      if (!rxCharacteristic) return;
+      try {
+        const encoder = new TextEncoder();
+        await rxCharacteristic.writeValue(encoder.encode(cmd));
+      } catch (e) {}
+    }
+
+    function setQuickMa(val) {
+      document.getElementById('inputSimMa').value = val.toFixed(2);
+      document.getElementById('sliderSimMa').value = val;
+      sendCmd('SIM_MA:' + val.toFixed(2));
+    }
+
+    function applyManualSimMa() {
+      const val = parseFloat(document.getElementById('inputSimMa').value) || 4.0;
+      document.getElementById('sliderSimMa').value = Math.min(20, Math.max(4, val));
+      sendCmd('SIM_MA:' + val.toFixed(2));
+    }
+
+    function toggleSimOutput() {
+      simOnState = !simOnState;
+      sendCmd('SIM_ON:' + (simOnState ? 1 : 0));
+    }
+
+    function togglePulseCont() {
+      pulseContState = !pulseContState;
+      sendCmd('PULSE_MODE:' + (pulseContState ? 1 : 0));
+    }
+
+    function recalcVolumePulses() {
+      const lPerPulse = parseFloat(document.getElementById('inputLitrosPorPulso').value) || 100;
+      const targetLiters = parseFloat(document.getElementById('inputVolumenLitros').value) || 0;
+      const hz = parseFloat(document.getElementById('inputPulseHz').value) || 2.0;
+
+      const pulses = Math.max(1, Math.round(targetLiters / lPerPulse));
+      const m3 = targetLiters / 1000;
+      const durationSec = pulses / hz;
+      const flowLs = lPerPulse * hz;
+      const flowM3h = (flowLs * 3600) / 1000;
+
+      document.getElementById('inputPulseCnt').value = pulses;
+      document.getElementById('volCalcSummary').textContent = `${m3.toFixed(2)} m³ = ${pulses} pulsos (${durationSec.toFixed(1)}s)`;
+      document.getElementById('volFlowEquivalent').textContent = `${flowLs.toFixed(1)} L/s (${flowM3h.toFixed(1)} m³/h)`;
+    }
+
+    function setQuickVolumePreset(lPerPulse, targetLiters) {
+      document.getElementById('inputLitrosPorPulso').value = lPerPulse;
+      document.getElementById('inputVolumenLitros').value = targetLiters;
+      recalcVolumePulses();
+      const pulses = document.getElementById('inputPulseCnt').value;
+      sendCmd('PULSE_CNT:' + pulses);
+    }
+
+    async function fireCalculatedVolume() {
+      recalcVolumePulses();
+      const hz = document.getElementById('inputPulseHz').value;
+      const pulses = document.getElementById('inputPulseCnt').value;
+      await sendCmd('PULSE_HZ:' + hz);
+      await sendCmd('PULSE_CNT:' + pulses);
+      await sendCmd('PULSE_FIRE');
+    }
+
+    async function syncMbParamsAndRun(actionCmd) {
+      await sendCmd('MB_REG:' + document.getElementById('inputMbReg').value);
+      await sendCmd('MB_BAUD:' + document.getElementById('selMbBaud').value);
+      await sendCmd('MB_PAR:' + document.getElementById('selMbPar').value);
+      await sendCmd(actionCmd);
+    }
+
+    function handleTelemetry(event) {
+      const text = new TextDecoder().decode(event.target.value);
+      try {
+        const d = JSON.parse(text);
+        document.getElementById('batBadge').textContent = `${d.bat.toFixed(2)}V (${d.bpct}%)`;
+
+        const modeNames = ['MENÚ', 'SIM 4-20mA', 'LEER INA219', 'PULSOS NPN', 'RS-485 MODBUS', 'CALIBRACIÓN'];
+        document.getElementById('oledModeBadge').textContent = modeNames[d.m] || 'ACTIVO';
+
+        simOnState = d.son === 1;
+        document.getElementById('btnSimToggle').textContent = simOnState ? 'SALIDA: ON' : 'SALIDA: OFF';
+        document.getElementById('calBadge').textContent = d.cal === 1 ? 'CAL: AUTO NVS' : 'CAL: DEF';
+
+        document.getElementById('valInaMa').textContent = `${d.ina.toFixed(2)} mA`;
+        document.getElementById('valInaV').textContent = `${d.vbus.toFixed(2)} V`;
+        const spanPct = Math.max(0, Math.min(100, ((d.ina - 4) / 16) * 100));
+        document.getElementById('valInaPct').textContent = `${spanPct.toFixed(1)} %`;
+
+        pulseContState = d.pc === 1;
+        document.getElementById('valPulseTotal').textContent = d.pt;
+        document.getElementById('btnPulseCont').className = pulseContState
+          ? 'py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs'
+          : 'py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-xs';
+        recalcVolumePulses();
+
+        // Actualizar espejo OLED
+        if (d.m === 1) {
+          document.getElementById('oledPrimary').textContent = simOnState ? `${d.sim.toFixed(2)} mA` : 'OFF (0.00 mA)';
+          document.getElementById('oledSecondary').textContent = `DAC: ${d.dac} | Span: ${(((d.sim - 4) / 16) * 100).toFixed(0)}%`;
+        } else if (d.m === 2) {
+          document.getElementById('oledPrimary').textContent = `${d.ina.toFixed(2)} mA`;
+          document.getElementById('oledSecondary').textContent = `V Lazo: ${d.vbus.toFixed(2)} V | Span: ${spanPct.toFixed(1)}%`;
+        } else if (d.m === 3) {
+          document.getElementById('oledPrimary').textContent = `${d.pt} pulsos`;
+          document.getElementById('oledSecondary').textContent = `${pulseContState ? 'CONTINUO' : 'RÁFAGA'} @ ${d.pf.toFixed(1)} Hz`;
+        } else if (d.m === 4) {
+          document.getElementById('mbFoundBadge').textContent = d.mbf ? `ID:${d.mbid} OK` : 'SIN RESPUESTA';
+          document.getElementById('mbResFloat').textContent = `${d.mbf1} / ${d.mbf2}`;
+          document.getElementById('mbResLong').textContent = `${d.mbl1} / ${d.mbl2}`;
+          document.getElementById('mbResUint').textContent = d.mbu;
+          document.getElementById('oledPrimary').textContent = d.mbf ? `ID:${d.mbid} (0x${d.mbreg})` : 'RS-485 Listo';
+          document.getElementById('oledSecondary').textContent = d.mbf ? `F:${d.mbf1} | L:${d.mbl1}` : 'Configura Reg y presiona Buscar';
+        } else if (d.m === 5) {
+          document.getElementById('oledPrimary').textContent = `SET:${d.sim.toFixed(2)} | INA:${d.ina.toFixed(2)}`;
+          document.getElementById('oledSecondary').textContent = `ERR: ${(d.ina - d.sim).toFixed(2)} mA | DAC: ${d.dac}`;
+        } else {
+          document.getElementById('oledPrimary').textContent = 'MultiTester ESP32';
+          document.getElementById('oledSecondary').textContent = `Batería: ${d.bat.toFixed(2)}V (${d.bpct}%)`;
+        }
+      } catch (e) {}
+    }
+  </script>
+</body>
+</html>
