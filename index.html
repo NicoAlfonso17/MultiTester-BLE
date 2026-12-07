@@ -308,9 +308,9 @@
       <div class="p-3 rounded-xl bg-purple-950/30 border border-purple-500/30 flex items-center justify-between gap-2">
         <div>
           <div class="text-xs font-bold text-purple-300">Descubrir Esclavos (Auto-ID)</div>
-          <div class="text-[10px] text-slate-400">Detecta ID, Baudrate y Paridad sin registro previo</div>
+          <div class="text-[10px] text-slate-400">Barre velocidades, paridades e IDs 1..32, 100, 247</div>
         </div>
-        <button onclick="sendCmd('MB_DISCOVER')" class="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shrink-0">
+        <button id="btnMbDiscover" onclick="startBlindDiscovery()" class="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shrink-0">
           Buscar ID
         </button>
       </div>
@@ -411,6 +411,8 @@
     let simOnState = true;
     let pulseContState = false;
     let lastInaMaValue = 0.0;
+    let mbScanningActive = false;
+    let mbScanFinishedEmpty = false;
 
     // --- Navegación de Pestañas ---
     function switchTab(tabKey, espModeNum) {
@@ -687,10 +689,30 @@
     }
 
     async function syncMbParamsAndRun(actionCmd) {
+      mbScanningActive = true;
+      mbScanFinishedEmpty = false;
+      document.getElementById('mbFoundBadge').textContent = 'ESCANEANDO...';
+      document.getElementById('oledPrimary').textContent = 'Escaneando RS-485...';
+      document.getElementById('oledSecondary').textContent = 'Probando registro e IDs (espera ~25s)';
       await sendCmd('MB_REG:' + document.getElementById('inputMbReg').value);
       await sendCmd('MB_BAUD:' + document.getElementById('selMbBaud').value);
       await sendCmd('MB_PAR:' + document.getElementById('selMbPar').value);
       await sendCmd(actionCmd);
+    }
+
+    async function startBlindDiscovery() {
+      mbScanningActive = true;
+      mbScanFinishedEmpty = false;
+      const btn = document.getElementById('btnMbDiscover');
+      btn.textContent = 'Buscando...';
+      btn.disabled = true;
+      btn.className = 'px-3 py-2 rounded-xl bg-amber-600 text-white font-bold text-xs shrink-0 animate-pulse';
+
+      document.getElementById('mbFoundBadge').textContent = 'ESCANEANDO...';
+      document.getElementById('oledPrimary').textContent = 'Buscando IDs en red...';
+      document.getElementById('oledSecondary').textContent = 'Barriendo velocidades, paridades e IDs...';
+
+      await sendCmd('MB_DISCOVER');
     }
 
     function handleTelemetry(event) {
@@ -745,16 +767,36 @@
           document.getElementById('oledPrimary').textContent = `${d.pt} pulsos`;
           document.getElementById('oledSecondary').textContent = `${pulseContState ? 'CONTINUO' : 'RÁFAGA'} @ ${d.pf.toFixed(1)} Hz`;
         } else if (d.m === 4 || d.m === 5) {
+          if (mbScanningActive) {
+            mbScanningActive = false;
+            mbScanFinishedEmpty = !d.mbf;
+            const btn = document.getElementById('btnMbDiscover');
+            btn.textContent = 'Buscar ID';
+            btn.disabled = false;
+            btn.className = 'px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shrink-0';
+          }
+
           if (d.mbf) {
             document.getElementById('selMbBaud').value = d.mbb;
             document.getElementById('selMbPar').value = d.mbp;
           }
-          document.getElementById('mbFoundBadge').textContent = d.mbf ? `ID:${d.mbid} OK` : 'SIN RESPUESTA';
+          document.getElementById('mbFoundBadge').textContent = d.mbf
+            ? `ID:${d.mbid} OK`
+            : (mbScanFinishedEmpty ? 'SIN RESPUESTA' : 'EN ESPERA');
           document.getElementById('mbResFloat').textContent = `${d.mbf1} / ${d.mbf2}`;
           document.getElementById('mbResLong').textContent = `${d.mbl1} / ${d.mbl2}`;
           document.getElementById('mbResUint').textContent = d.mbu;
-          document.getElementById('oledPrimary').textContent = d.mbf ? `ID:${d.mbid} Hallado` : 'RS-485 Listo';
-          document.getElementById('oledSecondary').textContent = d.mbf ? `Reg 0x${d.mbreg} | F:${d.mbf1}` : 'Usa Buscar ID o Leer Registro';
+
+          if (d.mbf) {
+            document.getElementById('oledPrimary').textContent = `ID:${d.mbid} Hallado`;
+            document.getElementById('oledSecondary').textContent = `Reg 0x${d.mbreg} | F:${d.mbf1}`;
+          } else if (mbScanFinishedEmpty) {
+            document.getElementById('oledPrimary').textContent = 'Ningún ID respondió';
+            document.getElementById('oledSecondary').textContent = 'Revisa polaridad A/B o alimentación';
+          } else {
+            document.getElementById('oledPrimary').textContent = 'RS-485 Listo';
+            document.getElementById('oledSecondary').textContent = 'Usa Buscar ID o Leer Registro';
+          }
         } else if (d.m === 6) {
           document.getElementById('oledPrimary').textContent = `SET:${d.sim.toFixed(2)} | INA:${d.ina.toFixed(2)}`;
           document.getElementById('oledSecondary').textContent = `ERR: ${(d.ina - d.sim).toFixed(2)} mA | DAC: ${d.dac}`;
