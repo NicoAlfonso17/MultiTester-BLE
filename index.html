@@ -854,6 +854,9 @@
             document.getElementById('inputMbId').value = d.mbid;
             document.getElementById('selMbBaud').value = d.mbb;
             document.getElementById('selMbPar').value = d.mbp;
+            if (d.mbt !== undefined) {
+              document.getElementById('selMbType').value = String(d.mbt);
+            }
             if (wasDiscover || d.m === 5) {
               document.getElementById('discResId').textContent = `ID ${d.mbid}`;
               document.getElementById('discResBaud').textContent = `${BAUD_LABELS[d.mbb] || d.mbb} bps`;
@@ -873,7 +876,7 @@
           document.getElementById('mbResUint').textContent = `${d.mbu} / ${d.mbs !== undefined ? d.mbs : d.mbu}`;
 
           if (d.mbf) {
-            const dtype = document.getElementById('selMbType').value;
+            const dtype = d.mbt !== undefined ? String(d.mbt) : document.getElementById('selMbType').value;
             let mainValStr = `F:${d.mbf1}`;
             if (dtype === '0') mainValStr = `U16:${d.mbu}`;
             else if (dtype === '2') mainValStr = `L32:${d.mbl1}`;
