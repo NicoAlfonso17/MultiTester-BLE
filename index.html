@@ -87,12 +87,15 @@
 
       <!-- Escala de Ingeniería del Simulador -->
       <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Escala Ingeniería</span>
-          <div class="flex gap-1">
-            <button onclick="setSimUnitPreset('m', 0, 10)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-10m</button>
-            <button onclick="setSimUnitPreset('L/s', 0, 100)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-100L/s</button>
-            <button onclick="setSimUnitPreset('bar', 0, 16)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-16bar</button>
+        <div class="space-y-1.5">
+          <span class="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">Escala Ingeniería</span>
+          <div class="grid grid-cols-3 gap-1">
+            <button onclick="setSimUnitPreset('m', 0, 100)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-100m</button>
+            <button onclick="setSimUnitPreset('L/s', 0, 120)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-120L/s</button>
+            <button onclick="setSimUnitPreset('bar', 0, 16)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-16bar</button>
+            <button onclick="setSimUnitPreset('°C', 0, 200)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-200°C</button>
+            <button onclick="setSimUnitPreset('%', 0, 100)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-100%</button>
+            <button onclick="focusCustomSimUnit()" class="py-1 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-[10px] font-mono text-emerald-200 font-bold">✎ Otro</button>
           </div>
         </div>
         <div class="grid grid-cols-3 gap-2">
@@ -108,7 +111,7 @@
           </div>
           <div>
             <label class="text-[10px] text-slate-400 block mb-0.5">20 mA =</label>
-            <input type="number" id="simScaleMax" value="10" step="any" oninput="saveScaleSettings(); syncSimFromMa()"
+            <input type="number" id="simScaleMax" value="100" step="any" oninput="saveScaleSettings(); syncSimFromMa()"
               class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
           </div>
         </div>
@@ -152,19 +155,19 @@
         </button>
         <button onclick="setQuickMa(8)"  class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
           <span class="font-bold text-white">8mA</span>
-          <span id="qSim25" class="text-[9px] text-emerald-400 truncate max-w-full">2.5 m</span>
+          <span id="qSim25" class="text-[9px] text-emerald-400 truncate max-w-full">25 m</span>
         </button>
         <button onclick="setQuickMa(12)" class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
           <span class="font-bold text-white">12mA</span>
-          <span id="qSim50" class="text-[9px] text-emerald-400 truncate max-w-full">5 m</span>
+          <span id="qSim50" class="text-[9px] text-emerald-400 truncate max-w-full">50 m</span>
         </button>
         <button onclick="setQuickMa(16)" class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
           <span class="font-bold text-white">16mA</span>
-          <span id="qSim75" class="text-[9px] text-emerald-400 truncate max-w-full">7.5 m</span>
+          <span id="qSim75" class="text-[9px] text-emerald-400 truncate max-w-full">75 m</span>
         </button>
         <button onclick="setQuickMa(20)" class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
           <span class="font-bold text-white">20mA</span>
-          <span id="qSim100" class="text-[9px] text-emerald-400 truncate max-w-full">10 m</span>
+          <span id="qSim100" class="text-[9px] text-emerald-400 truncate max-w-full">100 m</span>
         </button>
       </div>
 
@@ -189,12 +192,15 @@
       </div>
 
       <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-slate-300 uppercase">Escala Lectura</span>
-          <div class="flex gap-1">
-            <button onclick="setReadUnitPreset('L/s', 0, 150)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">L/s</button>
-            <button onclick="setReadUnitPreset('m³/h', 0, 500)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">m³/h</button>
-            <button onclick="setReadUnitPreset('m', 0, 10)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">Nivel</button>
+        <div class="space-y-1.5">
+          <span class="text-[11px] font-bold text-slate-300 uppercase block">Escala Lectura</span>
+          <div class="grid grid-cols-3 gap-1">
+            <button onclick="setReadUnitPreset('L/s', 0, 120)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">0-120L/s</button>
+            <button onclick="setReadUnitPreset('m', 0, 100)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">0-100m</button>
+            <button onclick="setReadUnitPreset('bar', 0, 16)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">0-16bar</button>
+            <button onclick="setReadUnitPreset('°C', 0, 200)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">0-200°C</button>
+            <button onclick="setReadUnitPreset('%', 0, 100)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">0-100%</button>
+            <button onclick="focusCustomReadUnit()" class="py-1 rounded bg-teal-950/80 hover:bg-teal-900 border border-teal-500/40 text-[10px] font-mono text-teal-200 font-bold">✎ Otro</button>
           </div>
         </div>
         <div class="grid grid-cols-3 gap-2">
@@ -210,7 +216,7 @@
           </div>
           <div>
             <label class="text-[10px] text-slate-400 block mb-0.5">20 mA =</label>
-            <input type="number" id="readScaleMax" value="150" step="any" oninput="saveScaleSettings(); refreshInaScaledDisplay()"
+            <input type="number" id="readScaleMax" value="120" step="any" oninput="saveScaleSettings(); refreshInaScaledDisplay()"
               class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
           </div>
         </div>
@@ -279,11 +285,13 @@
 
       <!-- Simulador de Volumen Totalizado (K-Factor) -->
       <div class="p-3 rounded-xl bg-slate-950 border border-blue-500/30 space-y-2.5">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between flex-wrap gap-1">
           <span class="text-[11px] font-bold text-blue-300 uppercase">Simulador por Volumen</span>
           <div class="flex gap-1">
-            <button onclick="setQuickVolumePreset(100, 1000)" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-blue-300">100L/p</button>
+            <button onclick="setQuickVolumePreset(1, 100)" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-blue-300">1L/p</button>
             <button onclick="setQuickVolumePreset(10, 500)" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-blue-300">10L/p</button>
+            <button onclick="setQuickVolumePreset(100, 1000)" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-blue-300">100L/p</button>
+            <button onclick="setQuickVolumePreset(1000, 10000)" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-blue-300">1m³/p</button>
           </div>
         </div>
 
@@ -404,9 +412,14 @@
           </div>
         </div>
 
-        <button onclick="readModbusRegisterDirect()" class="w-full py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow">
-          Leer Registro Ahora
-        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="readModbusRegisterDirect()" class="py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow">
+            Leer Registro Ahora
+          </button>
+          <button onclick="syncMbParamsAndRun('MB_SCAN_AUTO')" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-300 font-bold text-xs">
+            AutoScan Reg
+          </button>
+        </div>
 
         <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-xs">
           <div class="flex items-center justify-between">
@@ -470,11 +483,11 @@
 
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Formato Respuesta</label>
-            <select id="mbsType" class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold text-amber-300">
-              <option value="0">INT16 (Entero 1 Reg)</option>
-              <option value="1" selected>FLOAT32 ABCD (2 Reg)</option>
-              <option value="2">FLOAT32 CDAB (2 Reg)</option>
+            <label class="text-[10px] text-slate-400 block mb-1">Tipo Registro</label>
+            <select id="mbsType" class="w-full px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold text-amber-300">
+              <option value="0">INT16 (1 Reg)</option>
+              <option value="1" selected>FLOAT32 ABCD (2R)</option>
+              <option value="2">FLOAT32 CDAB (2R)</option>
             </select>
           </div>
           <div>
@@ -622,7 +635,7 @@
 
     function saveScaleSettings() {
       try {
-        localStorage.setItem('mt_scales_v2', JSON.stringify({
+        localStorage.setItem('mt_scales_v3', JSON.stringify({
           simUnit: document.getElementById('simUnitLabel').value,
           simMin: parseFloat(document.getElementById('simScaleMin').value),
           simMax: parseFloat(document.getElementById('simScaleMax').value),
@@ -635,7 +648,7 @@
 
     function loadScaleSettings() {
       try {
-        const raw = localStorage.getItem('mt_scales_v2');
+        const raw = localStorage.getItem('mt_scales_v3');
         if (!raw) return;
         const s = JSON.parse(raw);
         if (s.simUnit !== undefined) document.getElementById('simUnitLabel').value = s.simUnit;
@@ -708,6 +721,12 @@
       syncSimFromMa();
     }
 
+    function focusCustomSimUnit() {
+      const inp = document.getElementById('simUnitLabel');
+      inp.focus();
+      inp.select();
+    }
+
     function setReadUnitPreset(unit, minV, maxV) {
       document.getElementById('readUnitLabel').value = unit;
       document.getElementById('readScaleMin').value = minV;
@@ -716,11 +735,17 @@
       refreshInaScaledDisplay();
     }
 
+    function focusCustomReadUnit() {
+      const inp = document.getElementById('readUnitLabel');
+      inp.focus();
+      inp.select();
+    }
+
     function refreshInaScaledDisplay() {
       const unit = document.getElementById('readUnitLabel').value.trim() || 'u';
       const minV = parseFloat(document.getElementById('readScaleMin').value) || 0;
       const maxV = parseFloat(document.getElementById('readScaleMax').value);
-      const effectiveMax = isNaN(maxV) ? 150 : maxV;
+      const effectiveMax = isNaN(maxV) ? 120 : maxV;
       const scaledVal = maToScaled(lastInaMaValue, minV, effectiveMax);
       document.getElementById('valInaEng').textContent = `${scaledVal.toFixed(2)} ${unit}`;
     }
@@ -960,7 +985,7 @@
         const readUnit = document.getElementById('readUnitLabel').value.trim() || 'mA';
         const readMin = parseFloat(document.getElementById('readScaleMin').value) || 0;
         const readMax = parseFloat(document.getElementById('readScaleMax').value);
-        const readScaled = maToScaled(d.ina, readMin, isNaN(readMax) ? 150 : readMax);
+        const readScaled = maToScaled(d.ina, readMin, isNaN(readMax) ? 120 : readMax);
 
         if (d.m === 1) {
           document.getElementById('oledPrimary').textContent = simOnState
