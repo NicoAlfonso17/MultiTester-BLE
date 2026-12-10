@@ -38,6 +38,9 @@
       </div>
 
       <div class="flex items-center gap-2">
+        <button onclick="sendCmd('OLED_RST')" title="Reiniciar pantalla OLED" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-300">
+          OLED ↻
+        </button>
         <div class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono text-emerald-400" id="batBadge">
           --.- V
         </div>
@@ -72,192 +75,190 @@
     </nav>
 
     <!-- ====================================================================== -->
-    <!-- PESTAÑA 1: SIMULADOR 4-20 mA CON ESCALADO DE INGENIERÍA                -->
+    <!-- PESTAÑA 1: SIMULADOR 4-20 mA + FALLAS NAMUR + ESCALA DE INGENIERÍA     -->
     <!-- ====================================================================== -->
     <section id="panel_sim" class="tab-panel p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
       <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold text-emerald-400">Simulador 4–20 mA</h2>
-        <button id="btnSimToggle" onclick="toggleSimOutput()" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-mono text-xs font-bold">
+        <h2 class="text-sm font-bold text-emerald-400">Simulador Lazo 4-20 mA</h2>
+        <button id="btnSimToggle" onclick="toggleSimOutput()" class="px-3 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-bold">
           SALIDA: ON
         </button>
       </div>
 
-      <!-- Configuración de Escala de Ingeniería -->
-      <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+      <!-- Escala de Ingeniería del Simulador -->
+      <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-slate-300">Escala de Ingeniería</span>
+          <span class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Escala Ingeniería</span>
           <div class="flex gap-1">
-            <button onclick="setSimUnitPreset('mA', 4, 20)"    class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">mA</button>
-            <button onclick="setSimUnitPreset('m', 0, 100)"    class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-emerald-400">m</button>
-            <button onclick="setSimUnitPreset('L/s', 0, 100)"  class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-teal-400">L/s</button>
-            <button onclick="setSimUnitPreset('m³/h', 0, 360)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-teal-400">m³/h</button>
-            <button onclick="setSimUnitPreset('bar', 0, 10)"   class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-amber-400">bar</button>
+            <button onclick="setSimUnitPreset('m', 0, 10)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-10m</button>
+            <button onclick="setSimUnitPreset('L/s', 0, 100)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-100L/s</button>
+            <button onclick="setSimUnitPreset('bar', 0, 16)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-16bar</button>
           </div>
         </div>
-
         <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="text-[10px] text-slate-400 block mb-0.5">Unidad</label>
-            <input type="text" id="simUnitLabel" value="m" maxlength="8"
-              oninput="saveScaleSettings(); syncSimFromMa()"
-              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-emerald-300" />
+            <input type="text" id="simUnitLabel" value="m" maxlength="8" oninput="saveScaleSettings(); syncSimFromMa()"
+              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-emerald-300 text-center" />
           </div>
           <div>
-            <label class="text-[10px] text-slate-400 block mb-0.5">Mín (4 mA)</label>
-            <input type="number" id="simScaleMin" step="any" value="0"
-              oninput="saveScaleSettings(); syncSimFromMa()"
-              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
+            <label class="text-[10px] text-slate-400 block mb-0.5">4 mA =</label>
+            <input type="number" id="simScaleMin" value="0" step="any" oninput="saveScaleSettings(); syncSimFromMa()"
+              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
           </div>
           <div>
-            <label class="text-[10px] text-slate-400 block mb-0.5">Máx (20 mA)</label>
-            <input type="number" id="simScaleMax" step="any" value="100"
-              oninput="saveScaleSettings(); syncSimFromMa()"
-              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
+            <label class="text-[10px] text-slate-400 block mb-0.5">20 mA =</label>
+            <input type="number" id="simScaleMax" value="10" step="any" oninput="saveScaleSettings(); syncSimFromMa()"
+              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
           </div>
         </div>
       </div>
 
-      <!-- Entrada Dual: Por Valor de Ingeniería o por mA Directos -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <!-- Entrada por Valor de Ingeniería o por mA -->
+      <div class="grid grid-cols-2 gap-2.5">
         <div class="p-2.5 rounded-xl bg-slate-950 border border-emerald-500/30 space-y-1.5">
-          <div class="flex items-center justify-between text-[10px] font-mono">
-            <span class="text-emerald-400 font-bold">POR VALOR (<span id="lblSimEngUnit">m</span>)</span>
-            <span class="text-slate-400">Calcula mA</span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <input type="number" id="inputSimEng" step="any" value="0"
-              oninput="previewSimFromEng()"
-              class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 font-mono text-sm font-bold text-emerald-300" />
-            <button onclick="applyManualSimEng()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white shrink-0">
-              Fijar
+          <label class="text-[10px] font-mono text-emerald-400 uppercase block">Valor (<span id="lblSimEngUnit">m</span>)</label>
+          <div class="flex gap-1.5">
+            <input type="number" id="inputSimEng" step="any" value="0.00" oninput="previewSimFromEng()"
+              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-sm font-bold text-white" />
+            <button onclick="applyManualSimEng()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">
+              OK
             </button>
           </div>
         </div>
 
         <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-          <div class="flex items-center justify-between text-[10px] font-mono">
-            <span class="text-slate-300 font-bold">POR CORRIENTE (mA)</span>
-            <span class="text-slate-400">Directo</span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <input type="number" id="inputSimMa" step="0.01" min="0" max="21" value="4.00"
-              oninput="syncSimFromMa()"
-              class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 font-mono text-sm font-bold text-white" />
-            <button onclick="applyManualSimMa()" class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold text-xs text-white shrink-0">
-              Fijar
+          <label class="text-[10px] font-mono text-slate-400 uppercase block">Corriente (mA)</label>
+          <div class="flex gap-1.5">
+            <input type="number" id="inputSimMa" min="0" max="21" step="0.05" value="4.00" oninput="syncSimFromMa()"
+              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-sm font-bold text-cyan-300" />
+            <button onclick="applyManualSimMa()" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs">
+              OK
             </button>
           </div>
         </div>
       </div>
 
-      <input type="range" id="sliderSimMa" min="4.0" max="20.0" step="0.1" value="4.0"
+      <input type="range" id="sliderSimMa" min="4" max="20" step="0.1" value="4"
         oninput="onSimSliderInput(this.value)"
         onchange="sendCmd('SIM_MA:' + this.value)"
         class="w-full accent-emerald-500 h-2 bg-slate-800 rounded-lg cursor-pointer" />
 
-      <div class="grid grid-cols-5 gap-1.5">
-        <button onclick="setQuickMa(4.0)"  class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono leading-tight">
-          <div class="text-xs font-bold text-white">4 mA</div>
-          <div id="qSim0" class="text-[10px] text-emerald-400 truncate px-0.5">0 m</div>
+      <!-- Botones Rápidos (0% .. 100%) -->
+      <div class="grid grid-cols-5 gap-1.5 text-xs font-mono">
+        <button onclick="setQuickMa(4)"  class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
+          <span class="font-bold text-white">4mA</span>
+          <span id="qSim0" class="text-[9px] text-emerald-400 truncate max-w-full">0 m</span>
         </button>
-        <button onclick="setQuickMa(8.0)"  class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono leading-tight">
-          <div class="text-xs font-bold text-white">8 mA</div>
-          <div id="qSim25" class="text-[10px] text-emerald-400 truncate px-0.5">25 m</div>
+        <button onclick="setQuickMa(8)"  class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
+          <span class="font-bold text-white">8mA</span>
+          <span id="qSim25" class="text-[9px] text-emerald-400 truncate max-w-full">2.5 m</span>
         </button>
-        <button onclick="setQuickMa(12.0)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono leading-tight">
-          <div class="text-xs font-bold text-white">12 mA</div>
-          <div id="qSim50" class="text-[10px] text-emerald-400 truncate px-0.5">50 m</div>
+        <button onclick="setQuickMa(12)" class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
+          <span class="font-bold text-white">12mA</span>
+          <span id="qSim50" class="text-[9px] text-emerald-400 truncate max-w-full">5 m</span>
         </button>
-        <button onclick="setQuickMa(16.0)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono leading-tight">
-          <div class="text-xs font-bold text-white">16 mA</div>
-          <div id="qSim75" class="text-[10px] text-emerald-400 truncate px-0.5">75 m</div>
+        <button onclick="setQuickMa(16)" class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
+          <span class="font-bold text-white">16mA</span>
+          <span id="qSim75" class="text-[9px] text-emerald-400 truncate max-w-full">7.5 m</span>
         </button>
-        <button onclick="setQuickMa(20.0)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono leading-tight">
-          <div class="text-xs font-bold text-white">20 mA</div>
-          <div id="qSim100" class="text-[10px] text-emerald-400 truncate px-0.5">100 m</div>
+        <button onclick="setQuickMa(20)" class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
+          <span class="font-bold text-white">20mA</span>
+          <span id="qSim100" class="text-[9px] text-emerald-400 truncate max-w-full">10 m</span>
+        </button>
+      </div>
+
+      <!-- Botones Directos de Falla de Sensor (NAMUR NE43) -->
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button onclick="setQuickMa(3.20)" class="py-2.5 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-300 font-mono text-xs font-bold">
+          ⚠ Falla Baja (3.20 mA)
+        </button>
+        <button onclick="setQuickMa(21.00)" class="py-2.5 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-300 font-mono text-xs font-bold">
+          ⚠ Falla Alta (21.00 mA)
         </button>
       </div>
     </section>
 
     <!-- ====================================================================== -->
-    <!-- PESTAÑA 2: LECTOR INA219 CON ESCALADO DE INGENIERÍA                    -->
+    <!-- PESTAÑA 2: LECTOR DE LAZO INA219 + DIAGNÓSTICO NAMUR                   -->
     <!-- ====================================================================== -->
     <section id="panel_read" class="tab-panel hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
       <div class="flex items-center justify-between">
         <h2 class="text-sm font-bold text-teal-400">Lector Lazo INA219</h2>
-        <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-teal-400">EN VIVO</span>
+        <span id="inaDiagBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-teal-300">NORMAL</span>
       </div>
 
-      <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+      <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-slate-300">Escala Lector</span>
+          <span class="text-[11px] font-bold text-slate-300 uppercase">Escala Lectura</span>
           <div class="flex gap-1">
-            <button onclick="setReadUnitPreset('mA', 4, 20)"    class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">mA</button>
-            <button onclick="setReadUnitPreset('L/s', 0, 100)"  class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-teal-400">L/s</button>
-            <button onclick="setReadUnitPreset('m³/h', 0, 360)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-teal-400">m³/h</button>
-            <button onclick="setReadUnitPreset('m', 0, 100)"    class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-emerald-400">m</button>
-            <button onclick="setReadUnitPreset('bar', 0, 10)"   class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-amber-400">bar</button>
+            <button onclick="setReadUnitPreset('L/s', 0, 150)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">L/s</button>
+            <button onclick="setReadUnitPreset('m³/h', 0, 500)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">m³/h</button>
+            <button onclick="setReadUnitPreset('m', 0, 10)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">Nivel</button>
           </div>
         </div>
-
         <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="text-[10px] text-slate-400 block mb-0.5">Unidad</label>
-            <input type="text" id="readUnitLabel" value="L/s" maxlength="8"
-              oninput="saveScaleSettings(); refreshInaScaledDisplay()"
-              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-teal-300" />
+            <input type="text" id="readUnitLabel" value="L/s" maxlength="8" oninput="saveScaleSettings(); refreshInaScaledDisplay()"
+              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-teal-300 text-center" />
           </div>
           <div>
-            <label class="text-[10px] text-slate-400 block mb-0.5">Mín (4 mA)</label>
-            <input type="number" id="readScaleMin" step="any" value="0"
-              oninput="saveScaleSettings(); refreshInaScaledDisplay()"
-              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
+            <label class="text-[10px] text-slate-400 block mb-0.5">4 mA =</label>
+            <input type="number" id="readScaleMin" value="0" step="any" oninput="saveScaleSettings(); refreshInaScaledDisplay()"
+              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
           </div>
           <div>
-            <label class="text-[10px] text-slate-400 block mb-0.5">Máx (20 mA)</label>
-            <input type="number" id="readScaleMax" step="any" value="150"
-              oninput="saveScaleSettings(); refreshInaScaledDisplay()"
-              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
+            <label class="text-[10px] text-slate-400 block mb-0.5">20 mA =</label>
+            <input type="number" id="readScaleMax" value="150" step="any" oninput="saveScaleSettings(); refreshInaScaledDisplay()"
+              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
           </div>
         </div>
       </div>
 
-      <div class="p-4 rounded-xl bg-slate-950 border border-teal-500/30 flex items-center justify-between">
-        <div>
-          <div class="text-[10px] font-mono uppercase text-slate-400">Valor Escalado</div>
-          <div class="text-2xl font-mono font-bold text-teal-300" id="valInaEng">0.00 L/s</div>
+      <div class="grid grid-cols-2 gap-2.5 text-center font-mono">
+        <div class="p-3 rounded-xl bg-slate-950 border border-teal-500/30">
+          <div class="text-[10px] text-slate-400">VALOR ESCALADO</div>
+          <div class="text-lg font-bold text-teal-300" id="valInaEng">0.00 L/s</div>
         </div>
-        <div class="text-right font-mono">
-          <div class="text-base font-bold text-white" id="valInaMa">0.00 mA</div>
-          <div class="text-xs text-slate-400"><span id="valInaV">0.00 V</span> • <span id="valInaPct" class="text-emerald-400">0.0%</span></div>
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="text-[10px] text-slate-400">CORRIENTE REAL</div>
+          <div class="text-lg font-bold text-white" id="valInaMa">0.00 mA</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="text-[10px] text-slate-400">VOLTAJE LAZO</div>
+          <div class="text-base font-bold text-amber-300" id="valInaV">0.00 V</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="text-[10px] text-slate-400">SPAN 4-20 mA</div>
+          <div class="text-base font-bold text-cyan-300" id="valInaPct">0.0%</div>
         </div>
       </div>
     </section>
 
     <!-- ====================================================================== -->
-    <!-- PESTAÑA 3: GENERADOR DE PULSOS Y SIMULADOR DE VOLUMEN                  -->
+    <!-- PESTAÑA 3: GENERADOR DE PULSOS + VOLUMEN / K-FACTOR                    -->
     <!-- ====================================================================== -->
     <section id="panel_pulse" class="tab-panel hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
       <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold text-amber-400">Generador de Pulsos NPN</h2>
-        <span class="font-mono text-xs text-slate-300">Total: <strong id="valPulseTotal" class="text-amber-400">0</strong></span>
+        <h2 class="text-sm font-bold text-blue-400">Generador Pulsos NPN</h2>
+        <span class="text-xs font-mono text-slate-400">Enviados: <strong id="valPulseTotal" class="text-white">0</strong></span>
       </div>
 
-      <!-- Bloque 1: Ráfaga Manual (Totalmente independiente del volumen) -->
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-2 gap-2.5">
         <div>
-          <label class="text-[11px] text-slate-400 block mb-1">Frecuencia (Hz)</label>
-          <input type="number" id="inputPulseHz" step="0.5" min="0.5" max="50" value="1.0"
-            oninput="recalcVolumePulses()"
-            onchange="sendCmd('PULSE_HZ:' + this.value)"
-            class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold" />
+          <label class="text-xs text-slate-400 block mb-1">Frecuencia (Hz)</label>
+          <input type="number" id="inputPulseHz" min="0.5" max="50" step="0.5" value="1.0"
+            onchange="sendCmd('PULSE_HZ:' + this.value); recalcVolumePulses()"
+            class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-blue-300" />
         </div>
         <div>
-          <label class="text-[11px] text-slate-400 block mb-1">Pulsos por Ráfaga</label>
+          <label class="text-xs text-slate-400 block mb-1">Pulsos Ráfaga</label>
           <div class="flex gap-1.5">
-            <input type="number" id="inputPulseCnt" step="1" min="1" max="9999" value="10"
-              class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-white" />
-            <button onclick="applyManualPulseCount()" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-xs text-white shrink-0">
+            <input type="number" id="inputPulseCnt" min="1" max="9999" value="10"
+              onchange="applyManualPulseCount()"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-white" />
+            <button onclick="applyManualPulseCount()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold">
               OK
             </button>
           </div>
@@ -265,68 +266,74 @@
       </div>
 
       <div class="grid grid-cols-3 gap-2">
-        <button onclick="fireBurstWithCurrentCount()" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
-          Disparar Ráfaga
+        <button onclick="fireBurstWithCurrentCount()" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow">
+          Enviar Ráfaga
         </button>
         <button id="btnPulseCont" onclick="togglePulseCont()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-xs">
           Tren Continuo
         </button>
-        <button onclick="sendCmd('PULSE_RST')" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">
+        <button onclick="sendCmd('PULSE_RST')" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-bold text-xs">
           Reset Cnt
         </button>
       </div>
 
-      <!-- Bloque 2: Simulador por Volumen (K-Factor independiente) -->
-      <div class="pt-3 border-t border-slate-800 space-y-2.5">
+      <!-- Simulador de Volumen Totalizado (K-Factor) -->
+      <div class="p-3 rounded-xl bg-slate-950 border border-blue-500/30 space-y-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-amber-300">Simulador por Volumen (K-Factor)</span>
-          <span id="volCalcSummary" class="text-[11px] font-mono text-emerald-400 font-bold">1.00 m³ = 10 pulsos</span>
+          <span class="text-[11px] font-bold text-blue-300 uppercase">Simulador por Volumen</span>
+          <div class="flex gap-1">
+            <button onclick="setQuickVolumePreset(100, 1000)" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-blue-300">100L/p</button>
+            <button onclick="setQuickVolumePreset(10, 500)" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-blue-300">10L/p</button>
+          </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="text-[11px] text-slate-400 block mb-1">Factor (Litros / Pulso)</label>
-            <input type="number" id="inputLitrosPorPulso" step="any" min="0.01" value="100"
-              oninput="recalcVolumePulses()"
-              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-amber-300" />
+            <label class="text-[10px] text-slate-400 block mb-0.5">Litros / Pulso (K)</label>
+            <input type="number" id="inputLitrosPorPulso" value="100" min="0.01" step="any" oninput="recalcVolumePulses()"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
           </div>
           <div>
-            <label class="text-[11px] text-slate-400 block mb-1">Volumen Objetivo (Litros)</label>
-            <input type="number" id="inputVolumenLitros" step="any" min="0.1" value="1000"
-              oninput="recalcVolumePulses()"
-              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-white" />
+            <label class="text-[10px] text-slate-400 block mb-0.5">Volumen Objetivo (L)</label>
+            <input type="number" id="inputVolumenLitros" value="1000" min="1" step="any" oninput="recalcVolumePulses()"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-blue-300" />
           </div>
         </div>
 
-        <div class="grid grid-cols-4 gap-1.5">
-          <button onclick="setQuickVolumePreset(10, 100)"    class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">10 L/p<br><span class="text-slate-400">100 L</span></button>
-          <button onclick="setQuickVolumePreset(100, 1000)"  class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-amber-300 border border-amber-500/30">100 L/p<br><span class="text-slate-400">1 m³</span></button>
-          <button onclick="setQuickVolumePreset(100, 5000)"  class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">100 L/p<br><span class="text-slate-400">5 m³</span></button>
-          <button onclick="setQuickVolumePreset(1000, 10000)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[10px] font-bold text-slate-300">1 m³/p<br><span class="text-slate-400">10 m³</span></button>
+        <div class="text-[11px] font-mono text-slate-300 space-y-0.5">
+          <div>Cálculo: <span id="volCalcSummary" class="text-white font-bold">1.00 m³ = 10 pulsos (10.0s)</span></div>
+          <div>Caudal eq.: <span id="volFlowEquivalent" class="text-blue-300">100.0 L/s (360.0 m³/h)</span></div>
         </div>
 
-        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-[11px] font-mono">
-          <div>
-            <div class="text-slate-400">Caudal Equivalente:</div>
-            <div id="volFlowEquivalent" class="text-white font-bold">100.0 L/s (360.0 m³/h)</div>
-          </div>
-          <button onclick="fireCalculatedVolume()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-sans font-bold text-xs shrink-0 shadow">
-            Enviar Volumen
-          </button>
-        </div>
+        <button onclick="fireCalculatedVolume()" class="w-full py-2.5 rounded-xl bg-blue-600/90 hover:bg-blue-500 text-white font-bold text-xs">
+          Inyectar Volumen Calculado
+        </button>
       </div>
     </section>
 
     <!-- ====================================================================== -->
-    <!-- PESTAÑA 4: ESCÁNER Y DESCUBRIMIENTO MODBUS RTU (RS-485)                -->
+    <!-- PESTAÑA 4: SUBMENÚS MODBUS RTU (1. AUTO-ID | 2. LEER REG | 3. ESCLAVO) -->
     <!-- ====================================================================== -->
-    <section id="panel_modbus" class="tab-panel hidden space-y-3.5">
+    <section id="panel_modbus" class="tab-panel hidden space-y-3">
 
-      <!-- TARJETA A: DESCUBRIMIENTO DE DISPOSITIVOS EN RED (AUTO-ID) -->
-      <div class="p-4 rounded-2xl bg-slate-900 border border-purple-500/30 space-y-3">
+      <!-- Barra de Submenús Exclusivos RS-485 -->
+      <div class="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-slate-900 border border-slate-800">
+        <button onclick="switchModbusSubTab('discover')" id="mbSubBtn_discover" class="py-2 rounded-xl text-[11px] font-bold bg-purple-600 text-white transition">
+          1. Buscar ID
+        </button>
+        <button onclick="switchModbusSubTab('master')" id="mbSubBtn_master" class="py-2 rounded-xl text-[11px] font-bold bg-slate-800 text-slate-300 transition">
+          2. Leer Reg.
+        </button>
+        <button onclick="switchModbusSubTab('slave')" id="mbSubBtn_slave" class="py-2 rounded-xl text-[11px] font-bold bg-slate-800 text-slate-300 transition">
+          3. Esclavo (Sim)
+        </button>
+      </div>
+
+      <!-- SUBMENÚ A: DESCUBRIMIENTO DE DISPOSITIVOS EN RED (AUTO-ID) -->
+      <div id="mbSubPanel_discover" class="p-4 rounded-2xl bg-slate-900 border border-purple-500/30 space-y-3.5">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-bold text-purple-300">1. Buscar ID en Red (Auto-ID)</h2>
+            <h2 class="text-sm font-bold text-purple-300">Buscar ID en Red (Auto-ID)</h2>
             <p class="text-[11px] text-slate-400">Descubre ID, Baudrate y Paridad sin leer registros</p>
           </div>
           <button id="btnMbDiscover" onclick="startBlindDiscovery()" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shrink-0 shadow">
@@ -334,26 +341,30 @@
           </button>
         </div>
 
-        <div class="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-center">
+        <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-center">
           <div>
             <div class="text-[10px] text-slate-400">ID HALLADO</div>
-            <div id="discResId" class="text-sm font-bold text-purple-300">--</div>
+            <div id="discResId" class="text-base font-bold text-purple-300">--</div>
           </div>
           <div>
             <div class="text-[10px] text-slate-400">BAUDRATE</div>
-            <div id="discResBaud" class="text-sm font-bold text-white">--</div>
+            <div id="discResBaud" class="text-base font-bold text-white">--</div>
           </div>
           <div>
             <div class="text-[10px] text-slate-400">PARIDAD</div>
-            <div id="discResPar" class="text-sm font-bold text-emerald-400">--</div>
+            <div id="discResPar" class="text-base font-bold text-emerald-400">--</div>
           </div>
         </div>
+
+        <button onclick="goToMasterWithFoundId()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/30 text-cyan-300 font-bold text-xs">
+          Usar estos datos en "2. Leer Reg." →
+        </button>
       </div>
 
-      <!-- TARJETA B: LECTURA DIRECTA DE REGISTROS MODBUS -->
-      <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
+      <!-- SUBMENÚ B: LECTURA DIRECTA DE REGISTROS MODBUS (MAESTRO) -->
+      <div id="mbSubPanel_master" class="hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-cyan-400">2. Leer Registro Modbus</h2>
+          <h2 class="text-sm font-bold text-cyan-400">Maestro: Leer Registro</h2>
           <span id="mbFoundBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">EN ESPERA</span>
         </div>
 
@@ -366,7 +377,7 @@
           </div>
           <div>
             <label class="text-[10px] text-slate-400 block mb-1">Reg HEX</label>
-            <input type="text" id="inputMbReg" maxlength="4" value="0048"
+            <input type="text" id="inputMbReg" maxlength="4" value="0000"
               onchange="sendCmd('MB_REG:' + this.value)"
               class="w-full px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold uppercase text-cyan-300" />
           </div>
@@ -393,14 +404,9 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="readModbusRegisterDirect()" class="py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs">
-            Leer Registro Ahora
-          </button>
-          <button onclick="syncMbParamsAndRun('MB_SCAN_AUTO')" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-300 font-bold text-xs">
-            AutoScan Reg (1..15)
-          </button>
-        </div>
+        <button onclick="readModbusRegisterDirect()" class="w-full py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow">
+          Leer Registro Ahora
+        </button>
 
         <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-xs">
           <div class="flex items-center justify-between">
@@ -416,6 +422,81 @@
           <div class="flex justify-between text-slate-300"><span>LONG ABCD / CDAB:</span><span id="mbResLong" class="text-white font-bold">-- / --</span></div>
           <div class="flex justify-between text-slate-300"><span>UINT16 / INT16:</span><span id="mbResUint" class="text-white font-bold">--</span></div>
         </div>
+      </div>
+
+      <!-- SUBMENÚ C: SIMULADOR DE ESCLAVO MODBUS RTU PARA DATALOGGERS -->
+      <div id="mbSubPanel_slave" class="hidden p-4 rounded-2xl bg-slate-900 border border-amber-500/30 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-amber-300">Esclavo RS-485 (Simular Sensor)</h2>
+            <p class="text-[11px] text-slate-400">Responde al Datalogger (0x03 / 0x04)</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-amber-500/40 font-mono text-xs font-bold text-amber-300">
+            Polls: <span id="mbsPollCnt">0</span>
+          </span>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2">
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">Mi ID</label>
+            <input type="number" id="mbsId" min="1" max="247" value="1"
+              class="w-full px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-amber-300" />
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">Reg HEX</label>
+            <input type="text" id="mbsReg" maxlength="4" value="0000"
+              class="w-full px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold uppercase text-white" />
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">Baudrate</label>
+            <select id="mbsBaud" class="w-full px-1.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold">
+              <option value="0">4800</option>
+              <option value="1" selected>9600</option>
+              <option value="2">19200</option>
+              <option value="3">38400</option>
+              <option value="4">57600</option>
+              <option value="5">115200</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">Paridad</label>
+            <select id="mbsPar" class="w-full px-1.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold">
+              <option value="0" selected>8N1</option>
+              <option value="1">8E1</option>
+              <option value="2">8O1</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">Formato Respuesta</label>
+            <select id="mbsType" class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold text-amber-300">
+              <option value="0">INT16 (Entero 1 Reg)</option>
+              <option value="1" selected>FLOAT32 ABCD (2 Reg)</option>
+              <option value="2">FLOAT32 CDAB (2 Reg)</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">Valor a Simular</label>
+            <input type="number" id="mbsVal" step="any" value="125.50"
+              class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-white" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+            <input type="checkbox" id="mbsRamp" class="accent-amber-500 w-4 h-4" />
+            <span>Rampa automática (0 → 100)</span>
+          </label>
+          <button onclick="sendCmd('MBS_RST_POLLS')" class="text-[11px] font-mono text-slate-400 hover:text-white">
+            Reset Polls
+          </button>
+        </div>
+
+        <button onclick="applyModbusSlaveConfig()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow">
+          Activar Esclavo Modbus
+        </button>
       </div>
     </section>
 
@@ -480,6 +561,43 @@
       if (espModeNum !== undefined) {
         sendCmd('MODE:' + espModeNum);
       }
+      if (tabKey === 'modbus') {
+        switchModbusSubTab('discover');
+      }
+    }
+
+    function switchModbusSubTab(subKey) {
+      ['discover', 'master', 'slave'].forEach(k => {
+        document.getElementById('mbSubPanel_' + k).classList.add('hidden');
+        document.getElementById('mbSubBtn_' + k).className =
+          'py-2 rounded-xl text-[11px] font-bold bg-slate-800 text-slate-300 transition';
+      });
+      document.getElementById('mbSubPanel_' + subKey).classList.remove('hidden');
+      const activeColors = {
+        discover: 'py-2 rounded-xl text-[11px] font-bold bg-purple-600 text-white transition shadow',
+        master:   'py-2 rounded-xl text-[11px] font-bold bg-cyan-600 text-white transition shadow',
+        slave:    'py-2 rounded-xl text-[11px] font-bold bg-amber-500 text-slate-950 transition shadow'
+      };
+      document.getElementById('mbSubBtn_' + subKey).className = activeColors[subKey];
+
+      if (subKey === 'discover') sendCmd('MODE:5');
+      else if (subKey === 'master') sendCmd('MODE:4');
+      else if (subKey === 'slave') applyModbusSlaveConfig();
+    }
+
+    function goToMasterWithFoundId() {
+      switchModbusSubTab('master');
+    }
+
+    async function applyModbusSlaveConfig() {
+      const id   = parseInt(document.getElementById('mbsId').value, 10) || 1;
+      const baud = document.getElementById('mbsBaud').value;
+      const par  = document.getElementById('mbsPar').value;
+      const reg  = document.getElementById('mbsReg').value.trim() || '0000';
+      const type = document.getElementById('mbsType').value;
+      const val  = parseFloat(document.getElementById('mbsVal').value) || 0;
+      const ramp = document.getElementById('mbsRamp').checked ? 1 : 0;
+      await sendCmd(`MBS_CFG:${id},${baud},${par},${reg},${type},${val},${ramp}`);
     }
 
     // --- Utilidades de Escalado Lineal Independiente ---
@@ -769,20 +887,22 @@
     }
 
     async function startBlindDiscovery() {
+      if (mbDiscoverActive) {
+        await sendCmd('MB_DISC_STOP');
+        return;
+      }
       mbScanningActive = true;
       mbDiscoverActive = true;
       mbScanFinishedEmpty = false;
       const btn = document.getElementById('btnMbDiscover');
-      btn.textContent = 'Buscando...';
-      btn.disabled = true;
-      btn.className = 'px-3.5 py-2 rounded-xl bg-amber-600 text-white font-bold text-xs shrink-0 animate-pulse';
+      btn.textContent = 'Detener';
+      btn.className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shrink-0';
 
       document.getElementById('discResId').textContent = '...';
       document.getElementById('discResBaud').textContent = '...';
       document.getElementById('discResPar').textContent = '...';
-      document.getElementById('mbFoundBadge').textContent = 'BUSCANDO ID...';
       document.getElementById('oledPrimary').textContent = 'Buscando IDs en red...';
-      document.getElementById('oledSecondary').textContent = 'Barriendo velocidades, paridades e IDs...';
+      document.getElementById('oledSecondary').textContent = 'Escaneo no bloqueante en curso...';
 
       await sendCmd('MB_DISCOVER');
     }
@@ -793,7 +913,7 @@
         const d = JSON.parse(text);
         document.getElementById('batBadge').textContent = `${d.bat.toFixed(2)}V (${d.bpct}%)`;
 
-        const modeNames = ['REMOTO', 'SIM 4-20mA', 'LEER INA219', 'PULSOS NPN', 'RS-485 MODBUS', 'AUTO-ID MODBUS', 'CALIBRACIÓN'];
+        const modeNames = ['REMOTO', 'SIM 4-20mA', 'LEER INA219', 'PULSOS NPN', 'MAESTRO RS-485', 'AUTO-ID MODBUS', 'ESCLAVO RS-485', 'CALIBRACIÓN'];
         document.getElementById('oledModeBadge').textContent = modeNames[d.m] || 'ACTIVO';
 
         simOnState = d.son === 1;
@@ -808,6 +928,21 @@
         document.getElementById('valInaV').textContent = `${d.vbus.toFixed(2)} V`;
         const spanPct = Math.max(0, Math.min(100, ((d.ina - 4) / 16) * 100));
         document.getElementById('valInaPct').textContent = `${spanPct.toFixed(1)}%`;
+
+        const diagBadge = document.getElementById('inaDiagBadge');
+        if (d.ina < 0.2 && d.vbus > 5.0) {
+          diagBadge.textContent = 'LAZO ABIERTO';
+          diagBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 font-bold';
+        } else if (d.ina >= 0.2 && d.ina < 3.6) {
+          diagBadge.textContent = 'FALLA BAJA (<3.6mA)';
+          diagBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 font-bold';
+        } else if (d.ina > 20.5) {
+          diagBadge.textContent = 'FALLA ALTA (>20.5mA)';
+          diagBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 font-bold';
+        } else {
+          diagBadge.textContent = 'NORMAL';
+          diagBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-teal-300';
+        }
         refreshInaScaledDisplay();
 
         pulseContState = d.pc === 1;
@@ -839,30 +974,38 @@
           document.getElementById('oledPrimary').textContent = `${d.pt} pulsos`;
           document.getElementById('oledSecondary').textContent = `${pulseContState ? 'CONTINUO' : 'RÁFAGA'} @ ${d.pf.toFixed(1)} Hz`;
         } else if (d.m === 4 || d.m === 5) {
-          const wasDiscover = mbDiscoverActive;
-          if (mbScanningActive) {
-            mbScanningActive = false;
+          const isRunning = d.mbdr === 1;
+          const isDiscFound = d.mbdf === 1;
+          const btn = document.getElementById('btnMbDiscover');
+
+          if (isRunning) {
+            mbDiscoverActive = true;
+            btn.textContent = 'Detener';
+            btn.className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shrink-0';
+            document.getElementById('oledPrimary').textContent = 'Escaneando IDs...';
+            document.getElementById('oledSecondary').textContent = 'Toca "Detener" si deseas cancelar';
+            return;
+          } else if (mbDiscoverActive) {
             mbDiscoverActive = false;
-            mbScanFinishedEmpty = !d.mbf;
-            const btn = document.getElementById('btnMbDiscover');
+            mbScanningActive = false;
+            mbScanFinishedEmpty = !isDiscFound;
             btn.textContent = 'Buscar ID';
-            btn.disabled = false;
             btn.className = 'px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shrink-0 shadow';
           }
 
-          if (d.mbf) {
+          if (isDiscFound || d.mbf) {
             document.getElementById('inputMbId').value = d.mbid;
             document.getElementById('selMbBaud').value = d.mbb;
             document.getElementById('selMbPar').value = d.mbp;
             if (d.mbt !== undefined) {
               document.getElementById('selMbType').value = String(d.mbt);
             }
-            if (wasDiscover || d.m === 5) {
+            if (isDiscFound) {
               document.getElementById('discResId').textContent = `ID ${d.mbid}`;
               document.getElementById('discResBaud').textContent = `${BAUD_LABELS[d.mbb] || d.mbb} bps`;
               document.getElementById('discResPar').textContent = PAR_LABELS[d.mbp] || d.mbp;
             }
-          } else if (wasDiscover && mbScanFinishedEmpty) {
+          } else if (mbScanFinishedEmpty) {
             document.getElementById('discResId').textContent = 'N/A';
             document.getElementById('discResBaud').textContent = '--';
             document.getElementById('discResPar').textContent = '--';
@@ -875,26 +1018,36 @@
           document.getElementById('mbResLong').textContent = `${d.mbl1} / ${d.mbl2}`;
           document.getElementById('mbResUint').textContent = `${d.mbu} / ${d.mbs !== undefined ? d.mbs : d.mbu}`;
 
-          if (d.mbf) {
-            const dtype = d.mbt !== undefined ? String(d.mbt) : document.getElementById('selMbType').value;
-            let mainValStr = `F:${d.mbf1}`;
-            if (dtype === '0') mainValStr = `U16:${d.mbu}`;
-            else if (dtype === '2') mainValStr = `L32:${d.mbl1}`;
-
-            document.getElementById('oledPrimary').textContent = (d.m === 5)
-              ? `ID:${d.mbid} (${BAUD_LABELS[d.mbb]} ${PAR_LABELS[d.mbp]})`
-              : `ID:${d.mbid} Hallado`;
-            document.getElementById('oledSecondary').textContent = (d.m === 5)
-              ? 'Listo para leer registros abajo'
-              : `Reg 0x${d.mbreg} | ${mainValStr}`;
-          } else if (mbScanFinishedEmpty) {
-            document.getElementById('oledPrimary').textContent = 'Ningún ID respondió';
-            document.getElementById('oledSecondary').textContent = 'Revisa polaridad A/B o alimentación';
+          if (d.m === 5) {
+            if (isDiscFound) {
+              document.getElementById('oledPrimary').textContent = `ID:${d.mbid} (${BAUD_LABELS[d.mbb]} ${PAR_LABELS[d.mbp]})`;
+              document.getElementById('oledSecondary').textContent = 'Dispositivo detectado en red';
+            } else if (mbScanFinishedEmpty) {
+              document.getElementById('oledPrimary').textContent = 'Ningún ID respondió';
+              document.getElementById('oledSecondary').textContent = 'Revisa polaridad A/B o alimentación';
+            } else {
+              document.getElementById('oledPrimary').textContent = 'Auto-ID Listo';
+              document.getElementById('oledSecondary').textContent = 'Presiona "Buscar ID" para escanear';
+            }
           } else {
-            document.getElementById('oledPrimary').textContent = 'RS-485 Listo';
-            document.getElementById('oledSecondary').textContent = 'Usa Buscar ID o Leer Registro';
+            if (d.mbf) {
+              const dtype = d.mbt !== undefined ? String(d.mbt) : document.getElementById('selMbType').value;
+              let mainValStr = `F:${d.mbf1}`;
+              if (dtype === '0') mainValStr = `U16:${d.mbu}`;
+              else if (dtype === '2') mainValStr = `L32:${d.mbl1}`;
+
+              document.getElementById('oledPrimary').textContent = `ID:${d.mbid} Hallado`;
+              document.getElementById('oledSecondary').textContent = `Reg 0x${d.mbreg} | ${mainValStr}`;
+            } else {
+              document.getElementById('oledPrimary').textContent = 'Maestro RS-485 Listo';
+              document.getElementById('oledSecondary').textContent = 'Configura ID/Reg y toca Leer Registro';
+            }
           }
         } else if (d.m === 6) {
+          document.getElementById('mbsPollCnt').textContent = d.mbsp || 0;
+          document.getElementById('oledPrimary').textContent = `Esclavo ID:${d.mbsid} = ${d.mbsval}`;
+          document.getElementById('oledSecondary').textContent = `Reg 0x${d.mbsreg} | Consultas recibidas: ${d.mbsp || 0}`;
+        } else if (d.m === 7) {
           document.getElementById('oledPrimary').textContent = `SET:${d.sim.toFixed(2)} | INA:${d.ina.toFixed(2)}`;
           document.getElementById('oledSecondary').textContent = `ERR: ${(d.ina - d.sim).toFixed(2)} mA | DAC: ${d.dac}`;
         } else {
