@@ -65,24 +65,42 @@
       </div>
     </section>
 
-    <!-- Navegación por Pestañas (Cero Scroll) -->
+    <!-- Navegación por Pestañas -->
     <nav class="grid grid-cols-5 gap-1 bg-slate-900 p-1.5 rounded-2xl border border-slate-800">
       <button onclick="switchTab('sim', 1)"    id="tabBtn_sim"    class="tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-emerald-600 text-white">SIM mA</button>
       <button onclick="switchTab('read', 2)"   id="tabBtn_read"   class="tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">INA219</button>
       <button onclick="switchTab('pulse', 3)"  id="tabBtn_pulse"  class="tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">PULSOS</button>
       <button onclick="switchTab('modbus', 4)" id="tabBtn_modbus" class="tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">RS-485</button>
-      <button onclick="switchTab('calib', 6)"  id="tabBtn_calib"  class="tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">CALIB</button>
+      <button onclick="switchTab('calib', 7)"  id="tabBtn_calib"  class="tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">CALIB</button>
     </nav>
 
     <!-- ====================================================================== -->
     <!-- PESTAÑA 1: SIMULADOR 4-20 mA + FALLAS NAMUR + ESCALA DE INGENIERÍA     -->
     <!-- ====================================================================== -->
     <section id="panel_sim" class="tab-panel p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2">
         <h2 class="text-sm font-bold text-emerald-400">Simulador Lazo 4-20 mA</h2>
-        <button id="btnSimToggle" onclick="toggleSimOutput()" class="px-3 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-bold">
-          SALIDA: ON
-        </button>
+        <div class="flex items-center gap-1.5">
+          <button id="btnSimAuto" onclick="toggleSimAutoStep()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-mono font-bold">
+            Rampa 0-100%
+          </button>
+          <button id="btnSimToggle" onclick="toggleSimOutput()" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-mono font-bold">
+            SALIDA: ON
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de Progreso 4-20 mA con divisiones cada 25% -->
+      <div class="space-y-1">
+        <div class="relative w-full h-3.5 rounded-lg bg-slate-950 border border-slate-700 overflow-hidden">
+          <div id="simBarFill" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
+          <div class="absolute inset-y-0 left-1/4 w-px bg-slate-600/80"></div>
+          <div class="absolute inset-y-0 left-2/4 w-px bg-slate-600/80"></div>
+          <div class="absolute inset-y-0 left-3/4 w-px bg-slate-600/80"></div>
+        </div>
+        <div class="flex justify-between text-[9px] font-mono text-slate-500 px-0.5">
+          <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+        </div>
       </div>
 
       <!-- Escala de Ingeniería del Simulador -->
@@ -183,12 +201,25 @@
     </section>
 
     <!-- ====================================================================== -->
-    <!-- PESTAÑA 2: LECTOR DE LAZO INA219 + DIAGNÓSTICO NAMUR                   -->
+    <!-- PESTAÑA 2: LECTOR DE LAZO INA219 + DIAGNÓSTICO NAMUR + LOGGER CSV       -->
     <!-- ====================================================================== -->
     <section id="panel_read" class="tab-panel hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
       <div class="flex items-center justify-between">
         <h2 class="text-sm font-bold text-teal-400">Lector Lazo INA219</h2>
         <span id="inaDiagBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-teal-300">NORMAL</span>
+      </div>
+
+      <!-- Barra de Progreso 4-20 mA con divisiones cada 25% -->
+      <div class="space-y-1">
+        <div class="relative w-full h-3.5 rounded-lg bg-slate-950 border border-slate-700 overflow-hidden">
+          <div id="inaBarFill" class="h-full bg-teal-400 transition-all duration-150" style="width: 0%"></div>
+          <div class="absolute inset-y-0 left-1/4 w-px bg-slate-600/80"></div>
+          <div class="absolute inset-y-0 left-2/4 w-px bg-slate-600/80"></div>
+          <div class="absolute inset-y-0 left-3/4 w-px bg-slate-600/80"></div>
+        </div>
+        <div class="flex justify-between text-[9px] font-mono text-slate-500 px-0.5">
+          <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+        </div>
       </div>
 
       <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
@@ -239,6 +270,25 @@
           <div class="text-[10px] text-slate-400">SPAN 4-20 mA</div>
           <div class="text-base font-bold text-cyan-300" id="valInaPct">0.0%</div>
         </div>
+      </div>
+
+      <!-- Tendencia en Vivo + Data Logger CSV -->
+      <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-slate-300 uppercase">Tendencia & Logger (<span id="logCount">0</span>)</span>
+          <div class="flex gap-1.5">
+            <button id="btnLogRec" onclick="toggleCsvRecording()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono font-bold text-teal-300">
+              ● Grabar
+            </button>
+            <button onclick="downloadCsvLog()" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-[10px] font-mono font-bold">
+              CSV ↓
+            </button>
+            <button onclick="clearTrendAndLog()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 text-[10px] font-mono">
+              Limpiar
+            </button>
+          </div>
+        </div>
+        <canvas id="inaTrendCanvas" width="420" height="76" class="w-full h-16 rounded-lg bg-slate-900/90 border border-slate-800/80"></canvas>
       </div>
     </section>
 
@@ -342,12 +392,17 @@
         <div class="flex items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-bold text-purple-300">Buscar ID en Red (Auto-ID)</h2>
-            <p class="text-[11px] text-slate-400">Descubre ID, Baudrate y Paridad sin leer registros</p>
+            <p class="text-[11px] text-slate-400">Descubre ID, Baudrate, Paridad y FC03/FC04</p>
           </div>
           <button id="btnMbDiscover" onclick="startBlindDiscovery()" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shrink-0 shadow">
             Buscar ID
           </button>
         </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer px-1">
+          <input type="checkbox" id="chkDiscFullRange" class="accent-purple-500 w-4 h-4" />
+          <span>Barrido completo de bus (IDs 1..247)</span>
+        </label>
 
         <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-center">
           <div>
@@ -359,7 +414,7 @@
             <div id="discResBaud" class="text-base font-bold text-white">--</div>
           </div>
           <div>
-            <div class="text-[10px] text-slate-400">PARIDAD</div>
+            <div class="text-[10px] text-slate-400">PARIDAD / FC</div>
             <div id="discResPar" class="text-base font-bold text-emerald-400">--</div>
           </div>
         </div>
@@ -369,30 +424,38 @@
         </button>
       </div>
 
-      <!-- SUBMENÚ B: LECTURA DIRECTA DE REGISTROS MODBUS (MAESTRO) -->
+      <!-- SUBMENÚ B: LECTURA Y ESCRITURA DE REGISTROS MODBUS (MAESTRO) -->
       <div id="mbSubPanel_master" class="hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-cyan-400">Maestro: Leer Registro</h2>
+          <h2 class="text-sm font-bold text-cyan-400">Maestro RS-485</h2>
           <span id="mbFoundBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">EN ESPERA</span>
         </div>
 
-        <div class="grid grid-cols-4 gap-2">
+        <div class="grid grid-cols-5 gap-1.5">
           <div>
-            <label class="text-[10px] text-slate-400 block mb-1">ID Esclavo</label>
+            <label class="text-[10px] text-slate-400 block mb-1">ID</label>
             <input type="number" id="inputMbId" min="1" max="247" value="1"
               onchange="sendCmd('MB_ID:' + this.value)"
-              class="w-full px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-purple-300" />
+              class="w-full px-1.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold text-purple-300 text-center" />
           </div>
           <div>
             <label class="text-[10px] text-slate-400 block mb-1">Reg HEX</label>
             <input type="text" id="inputMbReg" maxlength="4" value="0000"
               onchange="sendCmd('MB_REG:' + this.value)"
-              class="w-full px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold uppercase text-cyan-300" />
+              class="w-full px-1.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold uppercase text-cyan-300 text-center" />
           </div>
           <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Baudrate</label>
+            <label class="text-[10px] text-slate-400 block mb-1">Función</label>
+            <select id="selMbFc" onchange="sendCmd('MB_FC:' + this.value)"
+              class="w-full px-1 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-[11px] font-bold text-amber-300">
+              <option value="3" selected>FC03</option>
+              <option value="4">FC04</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">Baud</label>
             <select id="selMbBaud" onchange="sendCmd('MB_BAUD:' + this.value)"
-              class="w-full px-1.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold">
+              class="w-full px-1 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-[11px] font-bold">
               <option value="0">4800</option>
               <option value="1" selected>9600</option>
               <option value="2">19200</option>
@@ -404,7 +467,7 @@
           <div>
             <label class="text-[10px] text-slate-400 block mb-1">Paridad</label>
             <select id="selMbPar" onchange="sendCmd('MB_PAR:' + this.value)"
-              class="w-full px-1.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold">
+              class="w-full px-1 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-[11px] font-bold">
               <option value="0" selected>8N1</option>
               <option value="1">8E1</option>
               <option value="2">8O1</option>
@@ -434,6 +497,28 @@
           <div class="flex justify-between text-slate-300"><span>FLOAT ABCD / CDAB:</span><span id="mbResFloat" class="text-white font-bold">-- / --</span></div>
           <div class="flex justify-between text-slate-300"><span>LONG ABCD / CDAB:</span><span id="mbResLong" class="text-white font-bold">-- / --</span></div>
           <div class="flex justify-between text-slate-300"><span>UINT16 / INT16:</span><span id="mbResUint" class="text-white font-bold">--</span></div>
+          <div class="flex justify-between text-slate-300"><span>DOUBLE64 (4 Reg):</span><span id="mbResDouble" class="text-cyan-300 font-bold">--</span></div>
+        </div>
+
+        <!-- Escritura de Registro Modbus (FC06 / FC10) -->
+        <div class="p-3 rounded-xl bg-slate-950 border border-cyan-500/25 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-cyan-300 uppercase">Escribir Registro (FC06 / FC10)</span>
+            <span id="mbWriteBadge" class="text-[10px] font-mono text-slate-400">--</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <select id="selMbWriteType" class="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-[11px] text-white">
+              <option value="0">INT16 (FC06)</option>
+              <option value="1" selected>FLOAT ABCD</option>
+              <option value="2">FLOAT CDAB</option>
+              <option value="3">LONG ABCD</option>
+            </select>
+            <input type="number" id="inputMbWriteVal" step="any" value="0" placeholder="Valor"
+              class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
+            <button onclick="writeModbusRegisterCmd()" class="py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+              Escribir
+            </button>
+          </div>
         </div>
       </div>
 
@@ -511,6 +596,13 @@
           Activar Esclavo Modbus
         </button>
       </div>
+
+      <!-- Monitor de Tramas Crudas RS-485 (Hex Sniffer) -->
+      <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800 font-mono text-[11px] space-y-1">
+        <div class="text-[10px] text-slate-400 uppercase font-bold">Sniffer Tramas RS-485 (HEX)</div>
+        <div class="flex justify-between gap-2"><span class="text-cyan-400">TX:</span><span id="mbSniffTx" class="text-slate-200 truncate">--</span></div>
+        <div class="flex justify-between gap-2"><span class="text-emerald-400">RX:</span><span id="mbSniffRx" class="text-slate-200 truncate">--</span></div>
+      </div>
     </section>
 
     <!-- ====================================================================== -->
@@ -552,6 +644,7 @@
     let rxCharacteristic = null;
     let txCharacteristic = null;
     let simOnState = true;
+    let simAutoState = false;
     let pulseContState = false;
     let lastInaMaValue = 0.0;
     let mbScanningActive = false;
@@ -559,6 +652,11 @@
     let mbScanFinishedEmpty = false;
     const BAUD_LABELS = ['4800', '9600', '19200', '38400', '57600', '115200'];
     const PAR_LABELS  = ['8N1', '8E1', '8O1'];
+
+    // Trend & CSV Logger State
+    let trendHistory = [];
+    let csvRecords = [];
+    let csvRecording = false;
 
     // --- Navegación de Pestañas ---
     function switchTab(tabKey, espModeNum) {
@@ -633,6 +731,15 @@
       return val.toFixed(3).replace(/\.?0+$/, '') || '0';
     }
 
+    function updateSimProgressBar(ma) {
+      const pct = Math.min(100, Math.max(0, ((ma - 4.0) / 16.0) * 100));
+      const bar = document.getElementById('simBarFill');
+      bar.style.width = `${pct.toFixed(1)}%`;
+      bar.className = (ma < 3.6 || ma > 20.5)
+        ? 'h-full bg-rose-500 transition-all duration-150'
+        : 'h-full bg-emerald-500 transition-all duration-150';
+    }
+
     function saveScaleSettings() {
       try {
         localStorage.setItem('mt_scales_v3', JSON.stringify({
@@ -683,6 +790,7 @@
     function syncSimFromMa() {
       updateSimQuickLabels();
       const ma = parseFloat(document.getElementById('inputSimMa').value) || 4.0;
+      updateSimProgressBar(ma);
       const minV = parseFloat(document.getElementById('simScaleMin').value) || 0;
       const maxV = parseFloat(document.getElementById('simScaleMax').value);
       const effectiveMax = isNaN(maxV) ? 100 : maxV;
@@ -699,6 +807,7 @@
       const ma = scaledToMa(eng, minV, effectiveMax);
       document.getElementById('inputSimMa').value = ma.toFixed(2);
       document.getElementById('sliderSimMa').value = Math.min(20, Math.max(4, ma));
+      updateSimProgressBar(ma);
     }
 
     function applyManualSimEng() {
@@ -748,6 +857,72 @@
       const effectiveMax = isNaN(maxV) ? 120 : maxV;
       const scaledVal = maToScaled(lastInaMaValue, minV, effectiveMax);
       document.getElementById('valInaEng').textContent = `${scaledVal.toFixed(2)} ${unit}`;
+      return scaledVal;
+    }
+
+    // --- Tendencia y Logger CSV ---
+    function drawTrendChart() {
+      const canvas = document.getElementById('inaTrendCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Guías horizontales 4 mA y 20 mA
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+      ctx.lineWidth = 1;
+      [0.2, 0.5, 0.8].forEach(r => {
+        ctx.beginPath();
+        ctx.moveTo(0, h * r);
+        ctx.lineTo(w, h * r);
+        ctx.stroke();
+      });
+
+      if (trendHistory.length < 2) return;
+      ctx.strokeStyle = '#2dd4bf';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      trendHistory.forEach((ma, idx) => {
+        const x = (idx / (trendHistory.length - 1)) * w;
+        const norm = Math.min(1, Math.max(0, (ma - 3.0) / 19.0));
+        const y = h - 6 - norm * (h - 12);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function toggleCsvRecording() {
+      csvRecording = !csvRecording;
+      const btn = document.getElementById('btnLogRec');
+      if (csvRecording) {
+        btn.textContent = '■ Detener';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-mono font-bold';
+      } else {
+        btn.textContent = '● Grabar';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono font-bold text-teal-300';
+      }
+    }
+
+    function clearTrendAndLog() {
+      trendHistory = [];
+      csvRecords = [];
+      document.getElementById('logCount').textContent = '0';
+      drawTrendChart();
+    }
+
+    function downloadCsvLog() {
+      if (csvRecords.length === 0) return;
+      const header = 'Timestamp,Modo,Corriente_mA,Voltaje_V,Valor_Escalado,Unidad,Modbus_ID,Modbus_Reg,Modbus_Float32\n';
+      const rows = csvRecords.map(r => r.join(',')).join('\n');
+      const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `MultiTester_Log_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     // --- Conexión Bluetooth Low Energy ---
@@ -824,6 +999,11 @@
       sendCmd('SIM_ON:' + (simOnState ? 1 : 0));
     }
 
+    function toggleSimAutoStep() {
+      simAutoState = !simAutoState;
+      sendCmd('SIM_AUTO:' + (simAutoState ? 1 : 0));
+    }
+
     function togglePulseCont() {
       pulseContState = !pulseContState;
       sendCmd('PULSE_MODE:' + (pulseContState ? 1 : 0));
@@ -889,9 +1069,10 @@
       mbScanFinishedEmpty = false;
       document.getElementById('mbFoundBadge').textContent = 'ESCANEANDO...';
       document.getElementById('oledPrimary').textContent = 'Escaneando RS-485...';
-      document.getElementById('oledSecondary').textContent = 'Probando registro e IDs (espera ~25s)';
+      document.getElementById('oledSecondary').textContent = 'Probando registro e IDs...';
       await sendCmd('MB_ID:' + document.getElementById('inputMbId').value);
       await sendCmd('MB_REG:' + document.getElementById('inputMbReg').value);
+      await sendCmd('MB_FC:' + document.getElementById('selMbFc').value);
       await sendCmd('MB_BAUD:' + document.getElementById('selMbBaud').value);
       await sendCmd('MB_PAR:' + document.getElementById('selMbPar').value);
       await sendCmd('MB_TYPE:' + document.getElementById('selMbType').value);
@@ -905,10 +1086,22 @@
       document.getElementById('mbFoundBadge').textContent = 'LEYENDO...';
       await sendCmd('MB_ID:' + document.getElementById('inputMbId').value);
       await sendCmd('MB_REG:' + document.getElementById('inputMbReg').value);
+      await sendCmd('MB_FC:' + document.getElementById('selMbFc').value);
       await sendCmd('MB_BAUD:' + document.getElementById('selMbBaud').value);
       await sendCmd('MB_PAR:' + document.getElementById('selMbPar').value);
       await sendCmd('MB_TYPE:' + document.getElementById('selMbType').value);
       await sendCmd('MB_READ_NOW');
+    }
+
+    async function writeModbusRegisterCmd() {
+      const wType = document.getElementById('selMbWriteType').value;
+      const wVal  = parseFloat(document.getElementById('inputMbWriteVal').value) || 0;
+      document.getElementById('mbWriteBadge').textContent = 'ESCRIBIENDO...';
+      await sendCmd('MB_ID:' + document.getElementById('inputMbId').value);
+      await sendCmd('MB_REG:' + document.getElementById('inputMbReg').value);
+      await sendCmd('MB_BAUD:' + document.getElementById('selMbBaud').value);
+      await sendCmd('MB_PAR:' + document.getElementById('selMbPar').value);
+      await sendCmd(`MB_WRITE:${wType},${wVal}`);
     }
 
     async function startBlindDiscovery() {
@@ -919,6 +1112,7 @@
       mbScanningActive = true;
       mbDiscoverActive = true;
       mbScanFinishedEmpty = false;
+      const isFull = document.getElementById('chkDiscFullRange').checked;
       const btn = document.getElementById('btnMbDiscover');
       btn.textContent = 'Detener';
       btn.className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shrink-0';
@@ -926,10 +1120,10 @@
       document.getElementById('discResId').textContent = '...';
       document.getElementById('discResBaud').textContent = '...';
       document.getElementById('discResPar').textContent = '...';
-      document.getElementById('oledPrimary').textContent = 'Buscando IDs en red...';
+      document.getElementById('oledPrimary').textContent = isFull ? 'Buscando IDs (1..247)...' : 'Buscando IDs en red...';
       document.getElementById('oledSecondary').textContent = 'Escaneo no bloqueante en curso...';
 
-      await sendCmd('MB_DISCOVER');
+      await sendCmd(isFull ? 'MB_DISCOVER_FULL' : 'MB_DISCOVER');
     }
 
     function handleTelemetry(event) {
@@ -942,7 +1136,18 @@
         document.getElementById('oledModeBadge').textContent = modeNames[d.m] || 'ACTIVO';
 
         simOnState = d.son === 1;
+        simAutoState = d.sauto === 1;
         document.getElementById('btnSimToggle').textContent = simOnState ? 'SALIDA: ON' : 'SALIDA: OFF';
+        document.getElementById('btnSimAuto').className = simAutoState
+          ? 'px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-mono font-bold'
+          : 'px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-mono font-bold';
+
+        if (simAutoState) {
+          document.getElementById('inputSimMa').value = d.sim.toFixed(2);
+          document.getElementById('sliderSimMa').value = Math.min(20, Math.max(4, d.sim));
+          syncSimFromMa();
+        }
+
         document.getElementById('calBadge').textContent = d.cal === 1 ? 'CAL: AUTO NVS' : 'CAL: DEF';
         document.getElementById('calSetMa').textContent = `${d.sim.toFixed(2)} mA`;
         document.getElementById('calReadMa').textContent = `${d.ina.toFixed(2)} mA`;
@@ -954,21 +1159,65 @@
         const spanPct = Math.max(0, Math.min(100, ((d.ina - 4) / 16) * 100));
         document.getElementById('valInaPct').textContent = `${spanPct.toFixed(1)}%`;
 
+        const inaBar = document.getElementById('inaBarFill');
+        inaBar.style.width = `${spanPct.toFixed(1)}%`;
+
         const diagBadge = document.getElementById('inaDiagBadge');
         if (d.ina < 0.2 && d.vbus > 5.0) {
           diagBadge.textContent = 'LAZO ABIERTO';
           diagBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 font-bold';
+          inaBar.className = 'h-full bg-rose-500 transition-all duration-150';
         } else if (d.ina >= 0.2 && d.ina < 3.6) {
           diagBadge.textContent = 'FALLA BAJA (<3.6mA)';
           diagBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 font-bold';
+          inaBar.className = 'h-full bg-rose-500 transition-all duration-150';
         } else if (d.ina > 20.5) {
           diagBadge.textContent = 'FALLA ALTA (>20.5mA)';
           diagBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 font-bold';
+          inaBar.className = 'h-full bg-rose-500 transition-all duration-150';
         } else {
           diagBadge.textContent = 'NORMAL';
           diagBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-teal-300';
+          inaBar.className = 'h-full bg-teal-400 transition-all duration-150';
         }
-        refreshInaScaledDisplay();
+        const scaledInaNow = refreshInaScaledDisplay();
+
+        // Actualizar gráfica de tendencia y logger CSV si está en modo INA219
+        if (d.m === 2) {
+          trendHistory.push(d.ina);
+          if (trendHistory.length > 80) trendHistory.shift();
+          drawTrendChart();
+        }
+        if (csvRecording) {
+          const readUnit = document.getElementById('readUnitLabel').value.trim() || 'u';
+          csvRecords.push([
+            new Date().toISOString(),
+            modeNames[d.m] || d.m,
+            d.ina.toFixed(3),
+            d.vbus.toFixed(2),
+            scaledInaNow.toFixed(3),
+            readUnit,
+            d.mbid,
+            `0x${d.mbreg}`,
+            d.mbf1
+          ]);
+          document.getElementById('logCount').textContent = csvRecords.length;
+        }
+
+        // Actualizar Sniffer RS-485
+        if (d.txh !== undefined) document.getElementById('mbSniffTx').textContent = d.txh;
+        if (d.rxh !== undefined) document.getElementById('mbSniffRx').textContent = d.rxh;
+
+        if (d.mbwok !== undefined) {
+          const wb = document.getElementById('mbWriteBadge');
+          if (d.mbwok === 1) {
+            wb.textContent = 'ESCRITO OK';
+            wb.className = 'text-[10px] font-mono text-emerald-400 font-bold';
+          } else if (d.mbwok === -1) {
+            wb.textContent = 'ERROR ESCRITURA';
+            wb.className = 'text-[10px] font-mono text-rose-400 font-bold';
+          }
+        }
 
         pulseContState = d.pc === 1;
         document.getElementById('valPulseTotal').textContent = d.pt;
@@ -991,7 +1240,7 @@
           document.getElementById('oledPrimary').textContent = simOnState
             ? `${d.sim.toFixed(2)} mA (${simScaled.toFixed(2)} ${simUnit})`
             : 'OFF (0.00 mA)';
-          document.getElementById('oledSecondary').textContent = `DAC: ${d.dac} | Span: ${(((d.sim - 4) / 16) * 100).toFixed(0)}%`;
+          document.getElementById('oledSecondary').textContent = `DAC: ${d.dac} | Span: ${(((d.sim - 4) / 16) * 100).toFixed(0)}%${simAutoState ? ' [AUTO]' : ''}`;
         } else if (d.m === 2) {
           document.getElementById('oledPrimary').textContent = `${readScaled.toFixed(2)} ${readUnit} (${d.ina.toFixed(2)} mA)`;
           document.getElementById('oledSecondary').textContent = `V Lazo: ${d.vbus.toFixed(2)} V | Span: ${spanPct.toFixed(1)}%`;
@@ -1022,13 +1271,16 @@
             document.getElementById('inputMbId').value = d.mbid;
             document.getElementById('selMbBaud').value = d.mbb;
             document.getElementById('selMbPar').value = d.mbp;
+            if (d.mbfc !== undefined) {
+              document.getElementById('selMbFc').value = String(d.mbfc);
+            }
             if (d.mbt !== undefined) {
               document.getElementById('selMbType').value = String(d.mbt);
             }
             if (isDiscFound) {
               document.getElementById('discResId').textContent = `ID ${d.mbid}`;
               document.getElementById('discResBaud').textContent = `${BAUD_LABELS[d.mbb] || d.mbb} bps`;
-              document.getElementById('discResPar').textContent = PAR_LABELS[d.mbp] || d.mbp;
+              document.getElementById('discResPar').textContent = `${PAR_LABELS[d.mbp] || d.mbp} FC0${d.mbfc || 3}`;
             }
           } else if (mbScanFinishedEmpty) {
             document.getElementById('discResId').textContent = 'N/A';
@@ -1037,16 +1289,17 @@
           }
 
           document.getElementById('mbFoundBadge').textContent = d.mbf
-            ? `ID:${d.mbid} OK`
+            ? `ID:${d.mbid} FC0${d.mbfc || 3} OK`
             : (mbScanFinishedEmpty ? 'SIN RESPUESTA' : 'EN ESPERA');
           document.getElementById('mbResFloat').textContent = `${d.mbf1} / ${d.mbf2}`;
           document.getElementById('mbResLong').textContent = `${d.mbl1} / ${d.mbl2}`;
           document.getElementById('mbResUint').textContent = `${d.mbu} / ${d.mbs !== undefined ? d.mbs : d.mbu}`;
+          document.getElementById('mbResDouble').textContent = d.mbd !== undefined ? d.mbd : '--';
 
           if (d.m === 5) {
             if (isDiscFound) {
               document.getElementById('oledPrimary').textContent = `ID:${d.mbid} (${BAUD_LABELS[d.mbb]} ${PAR_LABELS[d.mbp]})`;
-              document.getElementById('oledSecondary').textContent = 'Dispositivo detectado en red';
+              document.getElementById('oledSecondary').textContent = `Dispositivo detectado (FC0${d.mbfc || 3})`;
             } else if (mbScanFinishedEmpty) {
               document.getElementById('oledPrimary').textContent = 'Ningún ID respondió';
               document.getElementById('oledSecondary').textContent = 'Revisa polaridad A/B o alimentación';
@@ -1060,9 +1313,10 @@
               let mainValStr = `F:${d.mbf1}`;
               if (dtype === '0') mainValStr = `U16:${d.mbu}`;
               else if (dtype === '2') mainValStr = `L32:${d.mbl1}`;
+              else if (dtype === '3') mainValStr = `D64:${d.mbd}`;
 
               document.getElementById('oledPrimary').textContent = `ID:${d.mbid} Hallado`;
-              document.getElementById('oledSecondary').textContent = `Reg 0x${d.mbreg} | ${mainValStr}`;
+              document.getElementById('oledSecondary').textContent = `Reg 0x${d.mbreg} (FC0${d.mbfc || 3}) | ${mainValStr}`;
             } else {
               document.getElementById('oledPrimary').textContent = 'Maestro RS-485 Listo';
               document.getElementById('oledSecondary').textContent = 'Configura ID/Reg y toca Leer Registro';
@@ -1087,6 +1341,7 @@
       syncSimFromMa();
       refreshInaScaledDisplay();
       recalcVolumePulses();
+      drawTrendChart();
     });
   </script>
 </body>
