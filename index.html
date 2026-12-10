@@ -74,9 +74,7 @@
       <button onclick="switchTab('calib', 7)"  id="tabBtn_calib"  class="tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">CALIB</button>
     </nav>
 
-    <!-- ====================================================================== -->
-    <!-- PESTAÑA 1: SIMULADOR 4-20 mA + FALLAS NAMUR + ESCALA DE INGENIERÍA     -->
-    <!-- ====================================================================== -->
+    <!-- PESTAÑA 1: SIMULADOR 4-20 mA -->
     <section id="panel_sim" class="tab-panel p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-sm font-bold text-emerald-400">Simulador Lazo 4-20 mA</h2>
@@ -90,7 +88,6 @@
         </div>
       </div>
 
-      <!-- Barra de Progreso 4-20 mA con divisiones cada 25% -->
       <div class="space-y-1">
         <div class="relative w-full h-3.5 rounded-lg bg-slate-950 border border-slate-700 overflow-hidden">
           <div id="simBarFill" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
@@ -103,7 +100,6 @@
         </div>
       </div>
 
-      <!-- Escala de Ingeniería del Simulador -->
       <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2.5">
         <div class="space-y-1.5">
           <span class="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">Escala Ingeniería</span>
@@ -135,7 +131,6 @@
         </div>
       </div>
 
-      <!-- Entrada por Valor de Ingeniería o por mA -->
       <div class="grid grid-cols-2 gap-2.5">
         <div class="p-2.5 rounded-xl bg-slate-950 border border-emerald-500/30 space-y-1.5">
           <label class="text-[10px] font-mono text-emerald-400 uppercase block">Valor (<span id="lblSimEngUnit">m</span>)</label>
@@ -165,7 +160,6 @@
         onchange="sendCmd('SIM_MA:' + this.value)"
         class="w-full accent-emerald-500 h-2 bg-slate-800 rounded-lg cursor-pointer" />
 
-      <!-- Botones Rápidos (0% .. 100%) -->
       <div class="grid grid-cols-5 gap-1.5 text-xs font-mono">
         <button onclick="setQuickMa(4)"  class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
           <span class="font-bold text-white">4mA</span>
@@ -189,7 +183,6 @@
         </button>
       </div>
 
-      <!-- Botones Directos de Falla de Sensor (NAMUR NE43) -->
       <div class="grid grid-cols-2 gap-2 pt-1">
         <button onclick="setQuickMa(3.20)" class="py-2.5 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-300 font-mono text-xs font-bold">
           ⚠ Falla Baja (3.20 mA)
@@ -200,16 +193,13 @@
       </div>
     </section>
 
-    <!-- ====================================================================== -->
-    <!-- PESTAÑA 2: LECTOR DE LAZO INA219 + DIAGNÓSTICO NAMUR + LOGGER CSV       -->
-    <!-- ====================================================================== -->
+    <!-- PESTAÑA 2: LECTOR DE LAZO INA219 -->
     <section id="panel_read" class="tab-panel hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
       <div class="flex items-center justify-between">
         <h2 class="text-sm font-bold text-teal-400">Lector Lazo INA219</h2>
         <span id="inaDiagBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-teal-300">NORMAL</span>
       </div>
 
-      <!-- Barra de Progreso 4-20 mA con divisiones cada 25% -->
       <div class="space-y-1">
         <div class="relative w-full h-3.5 rounded-lg bg-slate-950 border border-slate-700 overflow-hidden">
           <div id="inaBarFill" class="h-full bg-teal-400 transition-all duration-150" style="width: 0%"></div>
@@ -272,7 +262,6 @@
         </div>
       </div>
 
-      <!-- Tendencia en Vivo + Data Logger CSV -->
       <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="text-[11px] font-bold text-slate-300 uppercase">Tendencia & Logger (<span id="logCount">0</span>)</span>
@@ -292,9 +281,7 @@
       </div>
     </section>
 
-    <!-- ====================================================================== -->
-    <!-- PESTAÑA 3: GENERADOR DE PULSOS + VOLUMEN / K-FACTOR                    -->
-    <!-- ====================================================================== -->
+    <!-- PESTAÑA 3: GENERADOR DE PULSOS -->
     <section id="panel_pulse" class="tab-panel hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
       <div class="flex items-center justify-between">
         <h2 class="text-sm font-bold text-blue-400">Generador Pulsos NPN</h2>
@@ -333,7 +320,6 @@
         </button>
       </div>
 
-      <!-- Simulador de Volumen Totalizado (K-Factor) -->
       <div class="p-3 rounded-xl bg-slate-950 border border-blue-500/30 space-y-2.5">
         <div class="flex items-center justify-between flex-wrap gap-1">
           <span class="text-[11px] font-bold text-blue-300 uppercase">Simulador por Volumen</span>
@@ -369,12 +355,8 @@
       </div>
     </section>
 
-    <!-- ====================================================================== -->
-    <!-- PESTAÑA 4: SUBMENÚS MODBUS RTU (1. AUTO-ID | 2. LEER REG | 3. ESCLAVO) -->
-    <!-- ====================================================================== -->
+    <!-- PESTAÑA 4: SUBMENÚS MODBUS RTU -->
     <section id="panel_modbus" class="tab-panel hidden space-y-3">
-
-      <!-- Barra de Submenús Exclusivos RS-485 -->
       <div class="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-slate-900 border border-slate-800">
         <button onclick="switchModbusSubTab('discover')" id="mbSubBtn_discover" class="py-2 rounded-xl text-[11px] font-bold bg-purple-600 text-white transition">
           1. Buscar ID
@@ -387,7 +369,7 @@
         </button>
       </div>
 
-      <!-- SUBMENÚ A: DESCUBRIMIENTO DE DISPOSITIVOS EN RED (AUTO-ID) -->
+      <!-- SUBMENÚ A: AUTO-ID -->
       <div id="mbSubPanel_discover" class="p-4 rounded-2xl bg-slate-900 border border-purple-500/30 space-y-3.5">
         <div class="flex items-center justify-between gap-2">
           <div>
@@ -424,7 +406,7 @@
         </button>
       </div>
 
-      <!-- SUBMENÚ B: LECTURA Y ESCRITURA DE REGISTROS MODBUS (MAESTRO) -->
+      <!-- SUBMENÚ B: MAESTRO RS-485 -->
       <div id="mbSubPanel_master" class="hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-bold text-cyan-400">Maestro RS-485</h2>
@@ -500,7 +482,6 @@
           <div class="flex justify-between text-slate-300"><span>DOUBLE64 (4 Reg):</span><span id="mbResDouble" class="text-cyan-300 font-bold">--</span></div>
         </div>
 
-        <!-- Escritura de Registro Modbus (FC06 / FC10) -->
         <div class="p-3 rounded-xl bg-slate-950 border border-cyan-500/25 space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-bold text-cyan-300 uppercase">Escribir Registro (FC06 / FC10)</span>
@@ -522,7 +503,7 @@
         </div>
       </div>
 
-      <!-- SUBMENÚ C: SIMULADOR DE ESCLAVO MODBUS RTU PARA DATALOGGERS -->
+      <!-- SUBMENÚ C: ESCLAVO MODBUS -->
       <div id="mbSubPanel_slave" class="hidden p-4 rounded-2xl bg-slate-900 border border-amber-500/30 space-y-3.5">
         <div class="flex items-center justify-between">
           <div>
@@ -597,7 +578,7 @@
         </button>
       </div>
 
-      <!-- Monitor de Tramas Crudas RS-485 (Hex Sniffer) -->
+      <!-- Sniffer Tramas RS-485 -->
       <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800 font-mono text-[11px] space-y-1">
         <div class="text-[10px] text-slate-400 uppercase font-bold">Sniffer Tramas RS-485 (HEX)</div>
         <div class="flex justify-between gap-2"><span class="text-cyan-400">TX:</span><span id="mbSniffTx" class="text-slate-200 truncate">--</span></div>
@@ -605,9 +586,7 @@
       </div>
     </section>
 
-    <!-- ====================================================================== -->
-    <!-- PESTAÑA 5: AUTOCALIBRACIÓN DE LAZO 4-20 mA (FLASH NVS)                 -->
-    <!-- ====================================================================== -->
+    <!-- PESTAÑA 5: AUTOCALIBRACIÓN -->
     <section id="panel_calib" class="tab-panel hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
       <div class="flex items-center justify-between">
         <h2 class="text-sm font-bold text-amber-400">Autocalibración DAC + INA219</h2>
@@ -653,12 +632,10 @@
     const BAUD_LABELS = ['4800', '9600', '19200', '38400', '57600', '115200'];
     const PAR_LABELS  = ['8N1', '8E1', '8O1'];
 
-    // Trend & CSV Logger State
     let trendHistory = [];
     let csvRecords = [];
     let csvRecording = false;
 
-    // --- Navegación de Pestañas ---
     function switchTab(tabKey, espModeNum) {
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       document.getElementById('panel_' + tabKey).classList.remove('hidden');
@@ -711,7 +688,6 @@
       await sendCmd(`MBS_CFG:${id},${baud},${par},${reg},${type},${val},${ramp}`);
     }
 
-    // --- Utilidades de Escalado Lineal Independiente ---
     function maToScaled(ma, minVal, maxVal) {
       const span = maxVal - minVal;
       return minVal + ((ma - 4.0) / 16.0) * span;
@@ -860,7 +836,6 @@
       return scaledVal;
     }
 
-    // --- Tendencia y Logger CSV ---
     function drawTrendChart() {
       const canvas = document.getElementById('inaTrendCanvas');
       if (!canvas) return;
@@ -869,7 +844,6 @@
       const h = canvas.height;
       ctx.clearRect(0, 0, w, h);
 
-      // Guías horizontales 4 mA y 20 mA
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
       ctx.lineWidth = 1;
       [0.2, 0.5, 0.8].forEach(r => {
@@ -925,7 +899,6 @@
       URL.revokeObjectURL(url);
     }
 
-    // --- Conexión Bluetooth Low Energy ---
     async function toggleBleConnection() {
       if (bleDevice && bleDevice.gatt.connected) {
         bleDevice.gatt.disconnect();
@@ -1182,7 +1155,6 @@
         }
         const scaledInaNow = refreshInaScaledDisplay();
 
-        // Actualizar gráfica de tendencia y logger CSV si está en modo INA219
         if (d.m === 2) {
           trendHistory.push(d.ina);
           if (trendHistory.length > 80) trendHistory.shift();
@@ -1204,7 +1176,6 @@
           document.getElementById('logCount').textContent = csvRecords.length;
         }
 
-        // Actualizar Sniffer RS-485
         if (d.txh !== undefined) document.getElementById('mbSniffTx').textContent = d.txh;
         if (d.rxh !== undefined) document.getElementById('mbSniffRx').textContent = d.rxh;
 
@@ -1225,7 +1196,6 @@
           ? 'py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs'
           : 'py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-xs';
 
-        // Actualizar tarjeta de estado principal
         const simUnit = document.getElementById('simUnitLabel').value.trim() || 'mA';
         const simMin = parseFloat(document.getElementById('simScaleMin').value) || 0;
         const simMax = parseFloat(document.getElementById('simScaleMax').value);
