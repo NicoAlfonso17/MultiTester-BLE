@@ -1043,12 +1043,16 @@
 
     async function resetManualDacCal() {
       calManualDirty = false;
+      document.getElementById('inputCalDac4').value = 31;
+      document.getElementById('inputCalDac20').value = 155;
       await sendCmd('CAL_RESET');
     }
 
-    function togglePulseCont() {
+    async function togglePulseCont() {
       pulseContState = !pulseContState;
-      sendCmd('PULSE_MODE:' + (pulseContState ? 1 : 0));
+      await sendCmd('MODE:3');
+      await new Promise(r => setTimeout(r, 30));
+      await sendCmd('PULSE_MODE:' + (pulseContState ? 1 : 0));
     }
 
     function applyManualPulseCount() {
@@ -1061,10 +1065,12 @@
       const hz = parseFloat(document.getElementById('inputPulseHz').value) || 1.0;
       const pulses = Math.max(1, parseInt(document.getElementById('inputPulseCnt').value, 10) || 1);
       document.getElementById('inputPulseCnt').value = pulses;
+      await sendCmd('MODE:3');
+      await new Promise(r => setTimeout(r, 35));
       await sendCmd('PULSE_HZ:' + hz);
-      await new Promise(r => setTimeout(r, 40));
+      await new Promise(r => setTimeout(r, 35));
       await sendCmd('PULSE_CNT:' + pulses);
-      await new Promise(r => setTimeout(r, 40));
+      await new Promise(r => setTimeout(r, 35));
       await sendCmd('PULSE_FIRE');
     }
 
@@ -1098,10 +1104,12 @@
       recalcVolumePulses();
       const hz = parseFloat(document.getElementById('inputPulseHz').value) || 1.0;
       const pulses = getCalculatedVolumePulses();
+      await sendCmd('MODE:3');
+      await new Promise(r => setTimeout(r, 35));
       await sendCmd('PULSE_HZ:' + hz);
-      await new Promise(r => setTimeout(r, 40));
+      await new Promise(r => setTimeout(r, 35));
       await sendCmd('PULSE_CNT:' + pulses);
-      await new Promise(r => setTimeout(r, 40));
+      await new Promise(r => setTimeout(r, 35));
       await sendCmd('PULSE_FIRE');
     }
 
