@@ -589,26 +589,66 @@
     <!-- PESTAÑA 5: AUTOCALIBRACIÓN -->
     <section id="panel_calib" class="tab-panel hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
       <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold text-amber-400">Autocalibración DAC + INA219</h2>
+        <h2 class="text-sm font-bold text-amber-400">Calibración DAC 4-20 mA</h2>
         <span id="calBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">CAL: DEF</span>
       </div>
-
-      <p class="text-xs text-slate-400 leading-relaxed">
-        Puentea la salida del simulador (<span class="font-mono text-slate-200">SIM+</span>) a través del sensor <span class="font-mono text-slate-200">INA219</span> con tu fuente de 12–24V y presiona el botón para guardar los puntos exactos de 4.00 mA y 20.00 mA en memoria flash.
-      </p>
 
       <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs space-y-1">
         <div class="flex justify-between"><span class="text-slate-400">Corriente Objetivo:</span><span id="calSetMa" class="text-white font-bold">4.00 mA</span></div>
         <div class="flex justify-between"><span class="text-slate-400">Medición INA219:</span><span id="calReadMa" class="text-teal-300 font-bold">0.00 mA</span></div>
-        <div class="flex justify-between"><span class="text-slate-400">Valor DAC Actual:</span><span id="calDacVal" class="text-amber-300 font-bold">0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Valor DAC Activo:</span><span id="calDacVal" class="text-amber-300 font-bold">0</span></div>
       </div>
 
-      <button onclick="sendCmd('CAL_RUN')" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow">
+      <!-- Ajuste Manual Directo de Puntos DAC en Flash NVS -->
+      <div class="p-3 rounded-xl bg-slate-950 border border-amber-500/30 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-amber-300 uppercase">Ajuste Manual DAC (NVS)</span>
+          <span class="text-[10px] font-mono text-slate-400">Fábrica: 31 / 155</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="space-y-1">
+            <label class="text-[10px] text-slate-400 block">DAC para 4.00 mA</label>
+            <div class="flex items-center gap-1">
+              <button onclick="nudgeCalDac('dac4', -1)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">-</button>
+              <input type="number" id="inputCalDac4" min="0" max="120" step="1" value="31" oninput="calManualDirty = true"
+                class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-sm font-bold text-white text-center" />
+              <button onclick="nudgeCalDac('dac4', 1)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">+</button>
+            </div>
+            <button onclick="testCalPoint(4.00)" class="w-full py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-cyan-300">
+              Probar 4.00 mA
+            </button>
+          </div>
+
+          <div class="space-y-1">
+            <label class="text-[10px] text-slate-400 block">DAC para 20.00 mA</label>
+            <div class="flex items-center gap-1">
+              <button onclick="nudgeCalDac('dac20', -1)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">-</button>
+              <input type="number" id="inputCalDac20" min="80" max="255" step="1" value="155" oninput="calManualDirty = true"
+                class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-sm font-bold text-white text-center" />
+              <button onclick="nudgeCalDac('dac20', 1)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">+</button>
+            </div>
+            <button onclick="testCalPoint(20.00)" class="w-full py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-cyan-300">
+              Probar 20.00 mA
+            </button>
+          </div>
+        </div>
+
+        <button onclick="saveManualDacCal()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow">
+          Guardar Puntos DAC en Flash NVS
+        </button>
+      </div>
+
+      <p class="text-[11px] text-slate-400 leading-relaxed">
+        Para autocalibración automática, puentea <span class="font-mono text-slate-200">SIM+</span> a través del <span class="font-mono text-slate-200">INA219</span> con fuente de 12–24V:
+      </p>
+
+      <button onclick="sendCmd('CAL_RUN')" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow">
         Ejecutar Autocalibración Automática
       </button>
 
-      <button onclick="sendCmd('CAL_RESET')" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">
-        Restaurar Valores de Fábrica
+      <button onclick="resetManualDacCal()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">
+        Restaurar Valores de Fábrica (31 / 155)
       </button>
     </section>
 
@@ -635,8 +675,10 @@
     let trendHistory = [];
     let csvRecords = [];
     let csvRecording = false;
+    let calManualDirty = false;
 
     function switchTab(tabKey, espModeNum) {
+      if (tabKey === 'calib') calManualDirty = false;
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       document.getElementById('panel_' + tabKey).classList.remove('hidden');
 
@@ -977,6 +1019,33 @@
       sendCmd('SIM_AUTO:' + (simAutoState ? 1 : 0));
     }
 
+    function nudgeCalDac(field, delta) {
+      calManualDirty = true;
+      const inp = document.getElementById(field === 'dac4' ? 'inputCalDac4' : 'inputCalDac20');
+      const minV = field === 'dac4' ? 0 : 80;
+      const maxV = field === 'dac4' ? 120 : 255;
+      const next = Math.min(maxV, Math.max(minV, (parseInt(inp.value, 10) || 0) + delta));
+      inp.value = next;
+    }
+
+    async function saveManualDacCal() {
+      const d4  = parseInt(document.getElementById('inputCalDac4').value, 10) || 31;
+      const d20 = parseInt(document.getElementById('inputCalDac20').value, 10) || 155;
+      calManualDirty = false;
+      await sendCmd(`CAL_SET:${d4},${d20}`);
+    }
+
+    async function testCalPoint(targetMa) {
+      await saveManualDacCal();
+      await new Promise(r => setTimeout(r, 40));
+      await sendCmd('SIM_MA:' + targetMa.toFixed(2));
+    }
+
+    async function resetManualDacCal() {
+      calManualDirty = false;
+      await sendCmd('CAL_RESET');
+    }
+
     function togglePulseCont() {
       pulseContState = !pulseContState;
       sendCmd('PULSE_MODE:' + (pulseContState ? 1 : 0));
@@ -1125,6 +1194,10 @@
         document.getElementById('calSetMa').textContent = `${d.sim.toFixed(2)} mA`;
         document.getElementById('calReadMa').textContent = `${d.ina.toFixed(2)} mA`;
         document.getElementById('calDacVal').textContent = d.dac;
+        if (!calManualDirty && d.dac4 !== undefined && d.dac20 !== undefined) {
+          document.getElementById('inputCalDac4').value = Math.round(d.dac4);
+          document.getElementById('inputCalDac20').value = Math.round(d.dac20);
+        }
 
         lastInaMaValue = d.ina;
         document.getElementById('valInaMa').textContent = `${d.ina.toFixed(2)} mA`;
