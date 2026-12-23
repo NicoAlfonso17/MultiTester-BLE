@@ -1,1399 +1,573 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
+<html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MultiTester ESP32 — Control Remoto BLE</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/jpeg" href="icon.jpg?v=2" />
-  <link rel="apple-touch-icon" href="icon.jpg?v=2" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MultiTester ESP32 — Remote BLE</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          }
-        }
-      }
-    };
-  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    input[type="range"] { accent-color: #10b981; }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans select-none">
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+  <div class="w-full max-w-2xl mx-auto px-4 py-5 flex-1 flex flex-col gap-4">
 
-  <!-- Barra Superior de Conexión BLE y Batería -->
-  <header class="bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3 sticky top-0 z-20">
-    <div class="max-w-lg mx-auto flex items-center justify-between gap-3">
+    <!-- Cabecera BLE -->
+    <header class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-lg">
       <div>
-        <div class="flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-rose-500" id="statusDot"></span>
-          <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400" id="statusText">Desconectado</span>
-        </div>
-        <h1 class="text-base font-bold text-white tracking-tight">MultiTester BLE</h1>
+        <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 transition-colors" id="statusDot"></span>
+          MultiTester ESP32
+        </h1>
+        <p class="text-xs text-slate-400 mt-0.5" id="statusText">Desconectado — Listo para enlazar por BLE</p>
       </div>
-
       <div class="flex items-center gap-2">
-        <button onclick="sendCmd('OLED_RST')" title="Reiniciar pantalla OLED" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-300">
-          OLED ↻
+        <button id="btnConnect" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-sm font-semibold transition">
+          Conectar BLE
         </button>
-        <div class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono text-emerald-400" id="batBadge">
-          --.- V
-        </div>
-        <button id="btnConnect" onclick="toggleBleConnection()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold shadow-lg shadow-emerald-950/50 transition">
-          Conectar BT
+        <button id="btnDisconnect" class="hidden w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition border border-slate-700">
+          Desconectar
         </button>
       </div>
-    </div>
-  </header>
+    </header>
 
-  <main class="max-w-lg w-full mx-auto px-4 py-4 flex-1 space-y-4">
+    <!-- Aviso inline -->
+    <div id="toast" class="hidden rounded-xl px-4 py-2.5 text-sm font-medium border"></div>
 
-    <!-- Monitor de Estado Activo -->
-    <section class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-1.5">
-      <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
-        <span>ESTADO DEL EQUIPO</span>
-        <span id="oledModeBadge" class="px-2 py-0.5 rounded bg-slate-800 text-emerald-400 font-bold">EN ESPERA</span>
-      </div>
-      <div class="p-3 rounded-xl bg-black border border-cyan-500/40 font-mono text-cyan-300 space-y-0.5">
-        <div class="text-xl font-bold tracking-tight text-white" id="oledPrimary">MultiTester ESP32</div>
-        <div class="text-xs text-cyan-400" id="oledSecondary">Conecta por Bluetooth para tomar el control</div>
-      </div>
-    </section>
-
-    <!-- Navegación por Pestañas -->
-    <nav class="grid grid-cols-5 gap-1 bg-slate-900 p-1.5 rounded-2xl border border-slate-800">
-      <button onclick="switchTab('sim', 1)"    id="tabBtn_sim"    class="tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-emerald-600 text-white">SIM mA</button>
-      <button onclick="switchTab('read', 2)"   id="tabBtn_read"   class="tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">INA219</button>
-      <button onclick="switchTab('pulse', 3)"  id="tabBtn_pulse"  class="tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">PULSOS</button>
-      <button onclick="switchTab('modbus', 4)" id="tabBtn_modbus" class="tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">RS-485</button>
-      <button onclick="switchTab('calib', 7)"  id="tabBtn_calib"  class="tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300">CALIB</button>
+    <!-- Navegación por pestañas -->
+    <nav class="grid grid-cols-5 gap-1.5 bg-slate-900 border border-slate-800 p-1.5 rounded-2xl">
+      <button data-tab="sim"   class="tab-btn py-2 px-1 rounded-xl text-xs font-semibold bg-emerald-600 text-white transition">SIM 4-20</button>
+      <button data-tab="ina"   class="tab-btn py-2 px-1 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">INA 4-20</button>
+      <button data-tab="pulse" class="tab-btn py-2 px-1 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">Pulsos</button>
+      <button data-tab="mb"    class="tab-btn py-2 px-1 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">RS-485</button>
+      <button data-tab="cal"   class="tab-btn py-2 px-1 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">Ajustes</button>
     </nav>
 
-    <!-- PESTAÑA 1: SIMULADOR 4-20 mA -->
-    <section id="panel_sim" class="tab-panel p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
-      <div class="flex items-center justify-between gap-2">
-        <h2 class="text-sm font-bold text-emerald-400">Simulador Lazo 4-20 mA</h2>
-        <div class="flex items-center gap-1.5">
-          <button id="btnSimAuto" onclick="toggleSimAutoStep()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-mono font-bold">
-            Rampa 0-100%
+    <!-- TAB 1: SIM 4-20 mA con variables de ingeniería -->
+    <section id="tab-sim" class="tab-panel bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Simulador 4–20 mA</h2>
+        <span class="text-xl font-bold text-emerald-400 tabular-nums"><span id="simDisplay">4.0</span> mA</span>
+      </div>
+
+      <!-- Selector de variable de ingeniería -->
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2.5">
+        <label class="block text-xs text-slate-400 font-medium">Variable de Ingeniería</label>
+        <select id="simVarSelect" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500">
+          <option value="0">Presión (0 – 10 bar)</option>
+          <option value="1">Caudal (0 – 100 m³/h)</option>
+          <option value="2">Nivel (0 – 5 m)</option>
+          <option value="3">Temperatura (-20 – 100 °C)</option>
+          <option value="4">Vacío (-1 – 1 bar)</option>
+          <option value="5">Personalizada...</option>
+        </select>
+        <div id="simCustomBox" class="hidden grid grid-cols-3 gap-2">
+          <input id="simCustMin" type="number" step="any" value="0" placeholder="Mín (4mA)" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+          <input id="simCustMax" type="number" step="any" value="100" placeholder="Máx (20mA)" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+          <input id="simCustUnit" type="text" value="u" placeholder="Unidad" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <span class="text-xs text-slate-400">Valor escalado:</span>
+          <span class="text-base font-bold text-sky-400 tabular-nums" id="simEngDisplay">0.00 bar</span>
+        </div>
+        <div class="flex gap-2">
+          <input id="simEngInput" type="number" step="any" value="0" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-500">
+          <button id="btnSendSimEng" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition whitespace-nowrap" disabled>
+            Fijar Valor
           </button>
-          <button id="btnSimToggle" onclick="toggleSimOutput()" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-mono font-bold">
-            SALIDA: ON
-          </button>
         </div>
       </div>
 
-      <div class="space-y-1">
-        <div class="relative w-full h-3.5 rounded-lg bg-slate-950 border border-slate-700 overflow-hidden">
-          <div id="simBarFill" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
-          <div class="absolute inset-y-0 left-1/4 w-px bg-slate-600/80"></div>
-          <div class="absolute inset-y-0 left-2/4 w-px bg-slate-600/80"></div>
-          <div class="absolute inset-y-0 left-3/4 w-px bg-slate-600/80"></div>
-        </div>
-        <div class="flex justify-between text-[9px] font-mono text-slate-500 px-0.5">
-          <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
-        </div>
+      <input id="simRange" type="range" min="3.0" max="21.0" step="0.1" value="4.0" class="w-full h-2.5 bg-slate-800 rounded-lg cursor-pointer">
+
+      <div class="grid grid-cols-5 gap-2">
+        <button data-ma="4.0"  class="preset-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold border border-slate-700 transition">4 mA</button>
+        <button data-ma="8.0"  class="preset-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold border border-slate-700 transition">8 mA</button>
+        <button data-ma="12.0" class="preset-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold border border-slate-700 transition">12 mA</button>
+        <button data-ma="16.0" class="preset-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold border border-slate-700 transition">16 mA</button>
+        <button data-ma="20.0" class="preset-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold border border-slate-700 transition">20 mA</button>
       </div>
 
-      <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2.5">
-        <div class="space-y-1.5">
-          <span class="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">Escala Ingeniería</span>
-          <div class="grid grid-cols-3 gap-1">
-            <button onclick="setSimUnitPreset('m', 0, 100)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-100m</button>
-            <button onclick="setSimUnitPreset('L/s', 0, 120)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-120L/s</button>
-            <button onclick="setSimUnitPreset('bar', 0, 16)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-16bar</button>
-            <button onclick="setSimUnitPreset('°C', 0, 200)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-200°C</button>
-            <button onclick="setSimUnitPreset('%', 0, 100)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-emerald-300">0-100%</button>
-            <button onclick="focusCustomSimUnit()" class="py-1 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-[10px] font-mono text-emerald-200 font-bold">✎ Otro</button>
-          </div>
-        </div>
-        <div class="grid grid-cols-3 gap-2">
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-0.5">Unidad</label>
-            <input type="text" id="simUnitLabel" value="m" maxlength="8" oninput="saveScaleSettings(); syncSimFromMa()"
-              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-emerald-300 text-center" />
-          </div>
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-0.5">4 mA =</label>
-            <input type="number" id="simScaleMin" value="0" step="any" oninput="saveScaleSettings(); syncSimFromMa()"
-              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
-          </div>
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-0.5">20 mA =</label>
-            <input type="number" id="simScaleMax" value="100" step="any" oninput="saveScaleSettings(); syncSimFromMa()"
-              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
-          </div>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2.5">
-        <div class="p-2.5 rounded-xl bg-slate-950 border border-emerald-500/30 space-y-1.5">
-          <label class="text-[10px] font-mono text-emerald-400 uppercase block">Valor (<span id="lblSimEngUnit">m</span>)</label>
-          <div class="flex gap-1.5">
-            <input type="number" id="inputSimEng" step="any" value="0.00" oninput="previewSimFromEng()"
-              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-sm font-bold text-white" />
-            <button onclick="applyManualSimEng()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">
-              OK
-            </button>
-          </div>
-        </div>
-
-        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-          <label class="text-[10px] font-mono text-slate-400 uppercase block">Corriente (mA)</label>
-          <div class="flex gap-1.5">
-            <input type="number" id="inputSimMa" min="0" max="21" step="0.05" value="4.00" oninput="syncSimFromMa()"
-              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-sm font-bold text-cyan-300" />
-            <button onclick="applyManualSimMa()" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs">
-              OK
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <input type="range" id="sliderSimMa" min="4" max="20" step="0.1" value="4"
-        oninput="onSimSliderInput(this.value)"
-        onchange="sendCmd('SIM_MA:' + this.value)"
-        class="w-full accent-emerald-500 h-2 bg-slate-800 rounded-lg cursor-pointer" />
-
-      <div class="grid grid-cols-5 gap-1.5 text-xs font-mono">
-        <button onclick="setQuickMa(4)"  class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
-          <span class="font-bold text-white">4mA</span>
-          <span id="qSim0" class="text-[9px] text-emerald-400 truncate max-w-full">0 m</span>
-        </button>
-        <button onclick="setQuickMa(8)"  class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
-          <span class="font-bold text-white">8mA</span>
-          <span id="qSim25" class="text-[9px] text-emerald-400 truncate max-w-full">25 m</span>
-        </button>
-        <button onclick="setQuickMa(12)" class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
-          <span class="font-bold text-white">12mA</span>
-          <span id="qSim50" class="text-[9px] text-emerald-400 truncate max-w-full">50 m</span>
-        </button>
-        <button onclick="setQuickMa(16)" class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
-          <span class="font-bold text-white">16mA</span>
-          <span id="qSim75" class="text-[9px] text-emerald-400 truncate max-w-full">75 m</span>
-        </button>
-        <button onclick="setQuickMa(20)" class="py-2 px-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex flex-col items-center">
-          <span class="font-bold text-white">20mA</span>
-          <span id="qSim100" class="text-[9px] text-emerald-400 truncate max-w-full">100 m</span>
-        </button>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2 pt-1">
-        <button onclick="setQuickMa(3.20)" class="py-2.5 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-300 font-mono text-xs font-bold">
-          ⚠ Falla Baja (3.20 mA)
-        </button>
-        <button onclick="setQuickMa(21.00)" class="py-2.5 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-300 font-mono text-xs font-bold">
-          ⚠ Falla Alta (21.00 mA)
-        </button>
+      <div class="flex gap-2">
+        <input id="simInput" type="number" step="0.1" min="3.0" max="21.0" value="4.0" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500">
+        <button id="btnSendSim" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition disabled:opacity-40 whitespace-nowrap" disabled>Enviar mA</button>
+        <button id="btnSimRamp" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-semibold transition disabled:opacity-40 whitespace-nowrap" disabled>Rampa</button>
       </div>
     </section>
 
-    <!-- PESTAÑA 2: LECTOR DE LAZO INA219 -->
-    <section id="panel_read" class="tab-panel hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
+    <!-- TAB 2: INA219 4-20 mA con escalado -->
+    <section id="tab-ina" class="tab-panel hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold text-teal-400">Lector Lazo INA219</h2>
-        <span id="inaDiagBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-teal-300">NORMAL</span>
-      </div>
-
-      <div class="space-y-1">
-        <div class="relative w-full h-3.5 rounded-lg bg-slate-950 border border-slate-700 overflow-hidden">
-          <div id="inaBarFill" class="h-full bg-teal-400 transition-all duration-150" style="width: 0%"></div>
-          <div class="absolute inset-y-0 left-1/4 w-px bg-slate-600/80"></div>
-          <div class="absolute inset-y-0 left-2/4 w-px bg-slate-600/80"></div>
-          <div class="absolute inset-y-0 left-3/4 w-px bg-slate-600/80"></div>
-        </div>
-        <div class="flex justify-between text-[9px] font-mono text-slate-500 px-0.5">
-          <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+        <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Lector INA219 (4–20 mA)</h2>
+        <div class="flex gap-2">
+          <button id="btnInaRead" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition disabled:opacity-40" disabled>Leer</button>
+          <button id="btnInaAuto" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition disabled:opacity-40" disabled>Auto: OFF</button>
         </div>
       </div>
 
-      <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
-        <div class="space-y-1.5">
-          <span class="text-[11px] font-bold text-slate-300 uppercase block">Escala Lectura</span>
-          <div class="grid grid-cols-3 gap-1">
-            <button onclick="setReadUnitPreset('L/s', 0, 120)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">0-120L/s</button>
-            <button onclick="setReadUnitPreset('m', 0, 100)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">0-100m</button>
-            <button onclick="setReadUnitPreset('bar', 0, 16)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">0-16bar</button>
-            <button onclick="setReadUnitPreset('°C', 0, 200)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">0-200°C</button>
-            <button onclick="setReadUnitPreset('%', 0, 100)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-teal-300">0-100%</button>
-            <button onclick="focusCustomReadUnit()" class="py-1 rounded bg-teal-950/80 hover:bg-teal-900 border border-teal-500/40 text-[10px] font-mono text-teal-200 font-bold">✎ Otro</button>
-          </div>
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-center">
+          <div class="text-[11px] text-slate-400">Corriente</div>
+          <div class="text-lg font-bold text-emerald-400 mt-0.5 tabular-nums" id="inaMa">-- mA</div>
         </div>
-        <div class="grid grid-cols-3 gap-2">
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-0.5">Unidad</label>
-            <input type="text" id="readUnitLabel" value="L/s" maxlength="8" oninput="saveScaleSettings(); refreshInaScaledDisplay()"
-              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-teal-300 text-center" />
-          </div>
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-0.5">4 mA =</label>
-            <input type="number" id="readScaleMin" value="0" step="any" oninput="saveScaleSettings(); refreshInaScaledDisplay()"
-              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
-          </div>
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-0.5">20 mA =</label>
-            <input type="number" id="readScaleMax" value="120" step="any" oninput="saveScaleSettings(); refreshInaScaledDisplay()"
-              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
-          </div>
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-center">
+          <div class="text-[11px] text-slate-400">Voltaje Bus</div>
+          <div class="text-lg font-bold text-white mt-0.5 tabular-nums" id="inaV">-- V</div>
+        </div>
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-center">
+          <div class="text-[11px] text-slate-400">Potencia</div>
+          <div class="text-lg font-bold text-sky-400 mt-0.5 tabular-nums" id="inaMw">-- mW</div>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2.5 text-center font-mono">
-        <div class="p-3 rounded-xl bg-slate-950 border border-teal-500/30">
-          <div class="text-[10px] text-slate-400">VALOR ESCALADO</div>
-          <div class="text-lg font-bold text-teal-300" id="valInaEng">0.00 L/s</div>
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2.5">
+        <label class="block text-xs text-slate-400 font-medium">Escala de Ingeniería (Lectura)</label>
+        <select id="inaVarSelect" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white">
+          <option value="0">Presión (0 – 10 bar)</option>
+          <option value="1">Caudal (0 – 100 m³/h)</option>
+          <option value="2">Nivel (0 – 5 m)</option>
+          <option value="3">Temperatura (-20 – 100 °C)</option>
+          <option value="4">Vacío (-1 – 1 bar)</option>
+          <option value="5">Personalizada...</option>
+        </select>
+        <div id="inaCustomBox" class="hidden grid grid-cols-3 gap-2">
+          <input id="inaCustMin" type="number" step="any" value="0" placeholder="Mín" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+          <input id="inaCustMax" type="number" step="any" value="100" placeholder="Máx" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+          <input id="inaCustUnit" type="text" value="u" placeholder="Unidad" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
         </div>
-        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
-          <div class="text-[10px] text-slate-400">CORRIENTE REAL</div>
-          <div class="text-lg font-bold text-white" id="valInaMa">0.00 mA</div>
+        <div class="flex items-center justify-between pt-1">
+          <span class="text-xs text-slate-400">Valor escalado:</span>
+          <span class="text-xl font-bold text-sky-400 tabular-nums" id="inaEngDisplay">--</span>
         </div>
-        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
-          <div class="text-[10px] text-slate-400">VOLTAJE LAZO</div>
-          <div class="text-base font-bold text-amber-300" id="valInaV">0.00 V</div>
-        </div>
-        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
-          <div class="text-[10px] text-slate-400">SPAN 4-20 mA</div>
-          <div class="text-base font-bold text-cyan-300" id="valInaPct">0.0%</div>
-        </div>
-      </div>
-
-      <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-slate-300 uppercase">Tendencia & Logger (<span id="logCount">0</span>)</span>
-          <div class="flex gap-1.5">
-            <button id="btnLogRec" onclick="toggleCsvRecording()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono font-bold text-teal-300">
-              ● Grabar
-            </button>
-            <button onclick="downloadCsvLog()" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-[10px] font-mono font-bold">
-              CSV ↓
-            </button>
-            <button onclick="clearTrendAndLog()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 text-[10px] font-mono">
-              Limpiar
-            </button>
-          </div>
-        </div>
-        <canvas id="inaTrendCanvas" width="420" height="76" class="w-full h-16 rounded-lg bg-slate-900/90 border border-slate-800/80"></canvas>
       </div>
     </section>
 
-    <!-- PESTAÑA 3: GENERADOR DE PULSOS -->
-    <section id="panel_pulse" class="tab-panel hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold text-blue-400">Generador Pulsos NPN</h2>
-        <span class="text-xs font-mono text-slate-400">Enviados: <strong id="valPulseTotal" class="text-white">0</strong></span>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2.5">
+    <!-- TAB 3: Generador de Pulsos por Volumen/Ingeniería -->
+    <section id="tab-pulse" class="tab-panel hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-4">
+      <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Generador de Pulsos (GPIO 4)</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
-          <label class="text-xs text-slate-400 block mb-1">Frecuencia (Hz)</label>
-          <input type="number" id="inputPulseHz" min="0.5" max="50" step="0.5" value="1.0"
-            onchange="sendCmd('PULSE_HZ:' + this.value); recalcVolumePulses()"
-            class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-blue-300" />
+          <label class="block text-xs text-slate-400 mb-1">Volumen / Total a enviar</label>
+          <input id="pulseTotalVol" type="number" step="any" value="1000" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white">
         </div>
         <div>
-          <label class="text-xs text-slate-400 block mb-1">Pulsos Ráfaga</label>
-          <div class="flex gap-1.5">
-            <input type="number" id="inputPulseCnt" min="1" max="9999" value="10"
-              onchange="applyManualPulseCount()"
-              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-white" />
-            <button onclick="applyManualPulseCount()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold">
-              OK
-            </button>
-          </div>
+          <label class="block text-xs text-slate-400 mb-1">Unidades por pulso (ej. L/P)</label>
+          <input id="pulseFactor" type="number" step="any" value="10" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white">
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Frecuencia (Hz)</label>
+          <input id="pulseHz" type="number" min="1" max="500" value="5" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white">
         </div>
       </div>
-
-      <div class="grid grid-cols-3 gap-2">
-        <button onclick="fireBurstWithCurrentCount()" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow">
-          Enviar Ráfaga
-        </button>
-        <button id="btnPulseCont" onclick="togglePulseCont()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-xs">
-          Tren Continuo
-        </button>
-        <button onclick="sendCmd('PULSE_RST')" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-bold text-xs">
-          Reset Cnt
-        </button>
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
+        <span class="text-xs text-slate-400">Pulsos calculados a enviar:</span>
+        <span class="text-lg font-bold text-emerald-400 tabular-nums" id="pulseCalcDisplay">100 pulsos</span>
       </div>
-
-      <div class="p-3 rounded-xl bg-slate-950 border border-blue-500/30 space-y-2.5">
-        <div class="flex items-center justify-between flex-wrap gap-1">
-          <span class="text-[11px] font-bold text-blue-300 uppercase">Simulador por Volumen</span>
-          <div class="flex gap-1">
-            <button onclick="setQuickVolumePreset(1, 100)" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-blue-300">1L/p</button>
-            <button onclick="setQuickVolumePreset(10, 500)" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-blue-300">10L/p</button>
-            <button onclick="setQuickVolumePreset(100, 1000)" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-blue-300">100L/p</button>
-            <button onclick="setQuickVolumePreset(1000, 10000)" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-blue-300">1m³/p</button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-0.5">Litros / Pulso (K)</label>
-            <input type="number" id="inputLitrosPorPulso" value="100" min="0.01" step="any" oninput="recalcVolumePulses()"
-              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
-          </div>
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-0.5">Volumen Objetivo (L)</label>
-            <input type="number" id="inputVolumenLitros" value="1000" min="1" step="any" oninput="recalcVolumePulses()"
-              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-blue-300" />
-          </div>
-        </div>
-
-        <div class="text-[11px] font-mono text-slate-300 space-y-0.5">
-          <div>Cálculo: <span id="volCalcSummary" class="text-white font-bold">1.00 m³ = 10 pulsos (10.0s)</span></div>
-          <div>Caudal eq.: <span id="volFlowEquivalent" class="text-blue-300">100.0 L/s (360.0 m³/h)</span></div>
-        </div>
-
-        <button onclick="fireCalculatedVolume()" class="w-full py-2.5 rounded-xl bg-blue-600/90 hover:bg-blue-500 text-white font-bold text-xs">
-          Inyectar Volumen Calculado
-        </button>
+      <div class="flex gap-2">
+        <button id="btnPulseSend" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition disabled:opacity-40" disabled>Enviar Ráfaga</button>
+        <button id="btnPulseStop" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold transition disabled:opacity-40" disabled>Detener</button>
       </div>
     </section>
 
-    <!-- PESTAÑA 4: SUBMENÚS MODBUS RTU -->
-    <section id="panel_modbus" class="tab-panel hidden space-y-3">
-      <div class="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-slate-900 border border-slate-800">
-        <button onclick="switchModbusSubTab('discover')" id="mbSubBtn_discover" class="py-2 rounded-xl text-[11px] font-bold bg-purple-600 text-white transition">
-          1. Buscar ID
-        </button>
-        <button onclick="switchModbusSubTab('master')" id="mbSubBtn_master" class="py-2 rounded-xl text-[11px] font-bold bg-slate-800 text-slate-300 transition">
-          2. Leer Reg.
-        </button>
-        <button onclick="switchModbusSubTab('slave')" id="mbSubBtn_slave" class="py-2 rounded-xl text-[11px] font-bold bg-slate-800 text-slate-300 transition">
-          3. Esclavo (Sim)
-        </button>
-      </div>
-
-      <!-- SUBMENÚ A: AUTO-ID -->
-      <div id="mbSubPanel_discover" class="p-4 rounded-2xl bg-slate-900 border border-purple-500/30 space-y-3.5">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h2 class="text-sm font-bold text-purple-300">Buscar ID en Red (Auto-ID)</h2>
-            <p class="text-[11px] text-slate-400">Descubre ID, Baudrate, Paridad y FC03/FC04</p>
-          </div>
-          <button id="btnMbDiscover" onclick="startBlindDiscovery()" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shrink-0 shadow">
-            Buscar ID
-          </button>
+    <!-- TAB 4: RS-485 Maestro y Esclavo -->
+    <section id="tab-mb" class="tab-panel hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-5">
+      <!-- Maestro -->
+      <div class="space-y-3">
+        <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Modbus Maestro (Leer)</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <input id="mbId" type="number" min="1" max="247" value="1" placeholder="ID" class="px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white">
+          <select id="mbBaud" class="px-2 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white">
+            <option value="0">4800</option><option value="1" selected>9600</option><option value="2">19200</option>
+            <option value="3">38400</option><option value="4">57600</option><option value="5">115200</option>
+          </select>
+          <select id="mbPar" class="px-2 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white">
+            <option value="0">8N1</option><option value="1" selected>8E1</option><option value="2">8O1</option>
+          </select>
+          <select id="mbFc" class="px-2 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white">
+            <option value="3" selected>FC03</option><option value="4">FC04</option>
+          </select>
+          <input id="mbReg" type="text" value="0000" maxlength="4" placeholder="HEX" class="px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono text-white">
         </div>
-
-        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer px-1">
-          <input type="checkbox" id="chkDiscFullRange" class="accent-purple-500 w-4 h-4" />
-          <span>Barrido completo de bus (IDs 1..247)</span>
-        </label>
-
-        <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-center">
-          <div>
-            <div class="text-[10px] text-slate-400">ID HALLADO</div>
-            <div id="discResId" class="text-base font-bold text-purple-300">--</div>
-          </div>
-          <div>
-            <div class="text-[10px] text-slate-400">BAUDRATE</div>
-            <div id="discResBaud" class="text-base font-bold text-white">--</div>
-          </div>
-          <div>
-            <div class="text-[10px] text-slate-400">PARIDAD / FC</div>
-            <div id="discResPar" class="text-base font-bold text-emerald-400">--</div>
-          </div>
-        </div>
-
-        <button onclick="goToMasterWithFoundId()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/30 text-cyan-300 font-bold text-xs">
-          Usar estos datos en "2. Leer Reg." →
-        </button>
-      </div>
-
-      <!-- SUBMENÚ B: MAESTRO RS-485 -->
-      <div id="mbSubPanel_master" class="hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-cyan-400">Maestro RS-485</h2>
-          <span id="mbFoundBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">EN ESPERA</span>
-        </div>
-
-        <div class="grid grid-cols-5 gap-1.5">
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-1">ID</label>
-            <input type="number" id="inputMbId" min="1" max="247" value="1"
-              onchange="sendCmd('MB_ID:' + this.value)"
-              class="w-full px-1.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold text-purple-300 text-center" />
-          </div>
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Reg HEX</label>
-            <input type="text" id="inputMbReg" maxlength="4" value="0000"
-              onchange="sendCmd('MB_REG:' + this.value)"
-              class="w-full px-1.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold uppercase text-cyan-300 text-center" />
-          </div>
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Función</label>
-            <select id="selMbFc" onchange="sendCmd('MB_FC:' + this.value)"
-              class="w-full px-1 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-[11px] font-bold text-amber-300">
-              <option value="3" selected>FC03</option>
-              <option value="4">FC04</option>
-            </select>
-          </div>
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Baud</label>
-            <select id="selMbBaud" onchange="sendCmd('MB_BAUD:' + this.value)"
-              class="w-full px-1 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-[11px] font-bold">
-              <option value="0">4800</option>
-              <option value="1" selected>9600</option>
-              <option value="2">19200</option>
-              <option value="3">38400</option>
-              <option value="4">57600</option>
-              <option value="5">115200</option>
-            </select>
-          </div>
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Paridad</label>
-            <select id="selMbPar" onchange="sendCmd('MB_PAR:' + this.value)"
-              class="w-full px-1 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-[11px] font-bold">
-              <option value="0" selected>8N1</option>
-              <option value="1">8E1</option>
-              <option value="2">8O1</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="readModbusRegisterDirect()" class="py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow">
-            Leer Registro Ahora
-          </button>
-          <button onclick="syncMbParamsAndRun('MB_SCAN_AUTO')" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-300 font-bold text-xs">
-            AutoScan Reg
-          </button>
-        </div>
-
-        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-xs">
-          <div class="flex items-center justify-between">
-            <span class="text-slate-400">Tipo de Dato:</span>
-            <select id="selMbType" onchange="sendCmd('MB_TYPE:' + this.value)" class="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-xs text-cyan-300">
-              <option value="0">INT16 (1 Reg)</option>
-              <option value="1" selected>FLOAT32 (2 Reg)</option>
-              <option value="2">LONG32 (2 Reg)</option>
-              <option value="3">DOUBLE64 (4 Reg)</option>
-            </select>
-          </div>
-          <div class="flex justify-between text-slate-300"><span>FLOAT ABCD / CDAB:</span><span id="mbResFloat" class="text-white font-bold">-- / --</span></div>
-          <div class="flex justify-between text-slate-300"><span>LONG ABCD / CDAB:</span><span id="mbResLong" class="text-white font-bold">-- / --</span></div>
-          <div class="flex justify-between text-slate-300"><span>UINT16 / INT16:</span><span id="mbResUint" class="text-white font-bold">--</span></div>
-          <div class="flex justify-between text-slate-300"><span>DOUBLE64 (4 Reg):</span><span id="mbResDouble" class="text-cyan-300 font-bold">--</span></div>
-        </div>
-
-        <div class="p-3 rounded-xl bg-slate-950 border border-cyan-500/25 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold text-cyan-300 uppercase">Escribir Registro (FC06 / FC10)</span>
-            <span id="mbWriteBadge" class="text-[10px] font-mono text-slate-400">--</span>
-          </div>
-          <div class="grid grid-cols-3 gap-1.5">
-            <select id="selMbWriteType" class="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-[11px] text-white">
-              <option value="0">INT16 (FC06)</option>
-              <option value="1" selected>FLOAT ABCD</option>
-              <option value="2">FLOAT CDAB</option>
-              <option value="3">LONG ABCD</option>
-            </select>
-            <input type="number" id="inputMbWriteVal" step="any" value="0" placeholder="Valor"
-              class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs font-bold text-white" />
-            <button onclick="writeModbusRegisterCmd()" class="py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
-              Escribir
-            </button>
-          </div>
+        <button id="btnMbRead" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition disabled:opacity-40" disabled>Leer Registro</button>
+        <div id="mbResultBox" class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-300 grid grid-cols-2 gap-1.5">
+          <div>F32 ABCD: <span id="mbAbcd" class="text-emerald-400">--</span></div>
+          <div>F32 CDAB: <span id="mbCdab" class="text-sky-400">--</span></div>
+          <div>UINT16: <span id="mbU16" class="text-white">--</span></div>
+          <div>INT32: <span id="mbI32" class="text-white">--</span></div>
         </div>
       </div>
 
-      <!-- SUBMENÚ C: ESCLAVO MODBUS -->
-      <div id="mbSubPanel_slave" class="hidden p-4 rounded-2xl bg-slate-900 border border-amber-500/30 space-y-3.5">
-        <div class="flex items-center justify-between">
-          <div>
-            <h2 class="text-sm font-bold text-amber-300">Esclavo RS-485 (Simular Sensor)</h2>
-            <p class="text-[11px] text-slate-400">Responde al Datalogger (0x03 / 0x04)</p>
-          </div>
-          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-amber-500/40 font-mono text-xs font-bold text-amber-300">
-            Polls: <span id="mbsPollCnt">0</span>
-          </span>
+      <hr class="border-slate-800">
+
+      <!-- Esclavo -->
+      <div class="space-y-3">
+        <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Modbus Esclavo (Simular)</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <input id="mbsId" type="number" min="1" max="247" value="1" placeholder="ID" class="px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white">
+          <input id="mbsReg" type="text" value="0000" maxlength="4" placeholder="Reg HEX" class="px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono text-white">
+          <select id="mbsType" class="px-2 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white">
+            <option value="0">INT16</option><option value="1" selected>FLT ABCD</option><option value="2">FLT CDAB</option>
+          </select>
+          <select id="mbsBaud" class="px-2 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white">
+            <option value="0">4800</option><option value="1" selected>9600</option><option value="2">19200</option>
+            <option value="3">38400</option><option value="4">57600</option><option value="5">115200</option>
+          </select>
+          <select id="mbsPar" class="px-2 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white">
+            <option value="0">8N1</option><option value="1" selected>8E1</option><option value="2">8O1</option>
+          </select>
+          <input id="mbsVal" type="number" step="any" value="12.5" placeholder="Valor" class="px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white">
         </div>
-
-        <div class="grid grid-cols-4 gap-2">
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Mi ID</label>
-            <input type="number" id="mbsId" min="1" max="247" value="1"
-              class="w-full px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-amber-300" />
-          </div>
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Reg HEX</label>
-            <input type="text" id="mbsReg" maxlength="4" value="0000"
-              class="w-full px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold uppercase text-white" />
-          </div>
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Baudrate</label>
-            <select id="mbsBaud" class="w-full px-1.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold">
-              <option value="0">4800</option>
-              <option value="1" selected>9600</option>
-              <option value="2">19200</option>
-              <option value="3">38400</option>
-              <option value="4">57600</option>
-              <option value="5">115200</option>
-            </select>
-          </div>
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Paridad</label>
-            <select id="mbsPar" class="w-full px-1.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold">
-              <option value="0" selected>8N1</option>
-              <option value="1">8E1</option>
-              <option value="2">8O1</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Tipo Registro</label>
-            <select id="mbsType" class="w-full px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs font-bold text-amber-300">
-              <option value="0">INT16 (1 Reg)</option>
-              <option value="1" selected>FLOAT32 ABCD (2R)</option>
-              <option value="2">FLOAT32 CDAB (2R)</option>
-            </select>
-          </div>
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Valor a Simular</label>
-            <input type="number" id="mbsVal" step="any" value="125.50"
-              class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-white" />
-          </div>
-        </div>
-
-        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-            <input type="checkbox" id="mbsRamp" class="accent-amber-500 w-4 h-4" />
-            <span>Rampa automática (0 → 100)</span>
-          </label>
-          <button onclick="sendCmd('MBS_RST_POLLS')" class="text-[11px] font-mono text-slate-400 hover:text-white">
-            Reset Polls
-          </button>
-        </div>
-
-        <button onclick="applyModbusSlaveConfig()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow">
-          Activar Esclavo Modbus
-        </button>
-      </div>
-
-      <!-- Sniffer Tramas RS-485 -->
-      <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800 font-mono text-[11px] space-y-1">
-        <div class="text-[10px] text-slate-400 uppercase font-bold">Sniffer Tramas RS-485 (HEX)</div>
-        <div class="flex justify-between gap-2"><span class="text-cyan-400">TX:</span><span id="mbSniffTx" class="text-slate-200 truncate">--</span></div>
-        <div class="flex justify-between gap-2"><span class="text-emerald-400">RX:</span><span id="mbSniffRx" class="text-slate-200 truncate">--</span></div>
+        <button id="btnMbsStart" class="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition disabled:opacity-40" disabled>Activar Esclavo Modbus</button>
       </div>
     </section>
 
-    <!-- PESTAÑA 5: AUTOCALIBRACIÓN -->
-    <section id="panel_calib" class="tab-panel hidden p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold text-amber-400">Calibración DAC 4-20 mA</h2>
-        <span id="calBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">CAL: DEF</span>
+    <!-- TAB 5: Estado, Calibración DAC y Consola -->
+    <section id="tab-cal" class="tab-panel hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Estado del Equipo</h2>
+          <div class="flex gap-2">
+            <button id="btnMenuMode" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition disabled:opacity-40" disabled>Ir a Menú</button>
+            <button id="btnStatus" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition disabled:opacity-40" disabled>STATUS</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-center">
+            <div class="text-[11px] text-slate-400">Batería</div>
+            <div class="text-base font-bold text-white mt-0.5" id="valBat">--</div>
+            <div class="text-[11px] text-slate-500" id="valBatPct">-- %</div>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-center">
+            <div class="text-[11px] text-slate-400">SIM Actual</div>
+            <div class="text-base font-bold text-emerald-400 mt-0.5" id="valSim">-- mA</div>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-center">
+            <div class="text-[11px] text-slate-400">Calibración</div>
+            <div class="text-base font-bold text-sky-400 mt-0.5" id="valCal">-- / --</div>
+          </div>
+        </div>
       </div>
 
-      <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs space-y-1">
-        <div class="flex justify-between"><span class="text-slate-400">Corriente Objetivo:</span><span id="calSetMa" class="text-white font-bold">4.00 mA</span></div>
-        <div class="flex justify-between"><span class="text-slate-400">Medición INA219:</span><span id="calReadMa" class="text-teal-300 font-bold">0.00 mA</span></div>
-        <div class="flex justify-between"><span class="text-slate-400">Valor DAC Activo:</span><span id="calDacVal" class="text-amber-300 font-bold">0</span></div>
-      </div>
-
-      <!-- Ajuste Manual Directo de Puntos DAC en Flash NVS -->
-      <div class="p-3 rounded-xl bg-slate-950 border border-amber-500/30 space-y-2.5">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-amber-300 uppercase">Ajuste Manual DAC (NVS)</span>
-          <span class="text-[10px] font-mono text-slate-400">Fábrica: 31 / 155</span>
+          <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Calibración DAC (NVS)</h2>
+          <button id="btnCalGet" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition disabled:opacity-40" disabled>CAL_GET</button>
         </div>
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="space-y-1">
-            <label class="text-[10px] text-slate-400 block">DAC para 4.00 mA</label>
-            <div class="flex items-center gap-1">
-              <button onclick="nudgeCalDac('dac4', -1)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">-</button>
-              <input type="number" id="inputCalDac4" min="0" max="120" step="1" value="31" oninput="calManualDirty = true"
-                class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-sm font-bold text-white text-center" />
-              <button onclick="nudgeCalDac('dac4', 1)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">+</button>
-            </div>
-            <button onclick="testCalPoint(4.00)" class="w-full py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-cyan-300">
-              Probar 4.00 mA
-            </button>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="calD4" class="block text-xs text-slate-400 mb-1">DAC 4.0 mA (0–200)</label>
+            <input id="calD4" type="number" min="0" max="200" value="0" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white">
           </div>
-
-          <div class="space-y-1">
-            <label class="text-[10px] text-slate-400 block">DAC para 20.00 mA</label>
-            <div class="flex items-center gap-1">
-              <button onclick="nudgeCalDac('dac20', -1)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">-</button>
-              <input type="number" id="inputCalDac20" min="80" max="255" step="1" value="155" oninput="calManualDirty = true"
-                class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-sm font-bold text-white text-center" />
-              <button onclick="nudgeCalDac('dac20', 1)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-xs font-bold">+</button>
-            </div>
-            <button onclick="testCalPoint(20.00)" class="w-full py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-cyan-300">
-              Probar 20.00 mA
-            </button>
+          <div>
+            <label for="calD20" class="block text-xs text-slate-400 mb-1">DAC 20.0 mA (50–255)</label>
+            <input id="calD20" type="number" min="50" max="255" value="255" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white">
           </div>
         </div>
-
-        <button onclick="saveManualDacCal()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow">
-          Guardar Puntos DAC en Flash NVS
-        </button>
+        <button id="btnCalSet" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition disabled:opacity-40" disabled>Guardar Calibración (CAL_SET)</button>
       </div>
 
-      <p class="text-[11px] text-slate-400 leading-relaxed">
-        Para autocalibración automática, puentea <span class="font-mono text-slate-200">SIM+</span> a través del <span class="font-mono text-slate-200">INA219</span> con fuente de 12–24V:
-      </p>
-
-      <button onclick="sendCmd('CAL_RUN')" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow">
-        Ejecutar Autocalibración Automática
-      </button>
-
-      <button onclick="resetManualDacCal()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">
-        Restaurar Valores de Fábrica (31 / 155)
-      </button>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Consola BLE</h2>
+          <button id="btnClearLog" class="text-xs text-slate-400 hover:text-slate-200">Limpiar</button>
+        </div>
+        <div id="logBox" class="bg-slate-950 border border-slate-800 rounded-xl p-3 h-28 overflow-y-auto text-xs font-mono text-slate-300 space-y-1">
+          <div class="text-slate-500">Esperando conexión con MultiTester-ESP32...</div>
+        </div>
+      </div>
     </section>
-
-  </main>
+  </div>
 
   <script>
     const SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
-    const RX_CHAR_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
-    const TX_CHAR_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+    const RX_UUID      = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+    const TX_UUID      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 
-    let bleDevice = null;
-    let rxCharacteristic = null;
-    let txCharacteristic = null;
-    let simOnState = true;
-    let simAutoState = false;
-    let pulseContState = false;
-    let lastInaMaValue = 0.0;
-    let mbScanningActive = false;
-    let mbDiscoverActive = false;
-    let mbScanFinishedEmpty = false;
-    const BAUD_LABELS = ['4800', '9600', '19200', '38400', '57600', '115200'];
-    const PAR_LABELS  = ['8N1', '8E1', '8O1'];
+    const ENG_PRESETS = [
+      { min: 0,   max: 10,  unit: 'bar' },
+      { min: 0,   max: 100, unit: 'm³/h' },
+      { min: 0,   max: 5,   unit: 'm' },
+      { min: -20, max: 100, unit: '°C' },
+      { min: -1,  max: 1,   unit: 'bar' }
+    ];
 
-    let trendHistory = [];
-    let csvRecords = [];
-    let csvRecording = false;
-    let calManualDirty = false;
+    let bleDevice = null, rxChar = null, txChar = null, rxBuffer = '';
+    let simRampOn = false, inaAutoTimer = null, lastInaMa = null;
 
-    function switchTab(tabKey, espModeNum) {
-      if (tabKey === 'calib') calManualDirty = false;
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-      document.getElementById('panel_' + tabKey).classList.remove('hidden');
+    const el = (id) => document.getElementById(id);
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder('utf-8');
 
-      document.querySelectorAll('.tab-btn').forEach(b => {
-        b.className = 'tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-slate-800 text-slate-300';
-      });
-      document.getElementById('tabBtn_' + tabKey).className =
-        'tab-btn py-2 rounded-xl text-[11px] font-bold text-center transition bg-emerald-600 text-white shadow';
-
-      if (espModeNum !== undefined) {
-        sendCmd('MODE:' + espModeNum);
-      }
-      if (tabKey === 'modbus') {
-        switchModbusSubTab('discover');
-      }
+    function showToast(msg, type = 'info') {
+      const t = el('toast');
+      t.textContent = msg;
+      t.className = 'rounded-xl px-4 py-2.5 text-sm font-medium border ' + (
+        type === 'error' ? 'bg-rose-950/70 border-rose-800 text-rose-200' : 'bg-emerald-950/70 border-emerald-800 text-emerald-200'
+      );
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 3200);
     }
 
-    function switchModbusSubTab(subKey) {
-      ['discover', 'master', 'slave'].forEach(k => {
-        document.getElementById('mbSubPanel_' + k).classList.add('hidden');
-        document.getElementById('mbSubBtn_' + k).className =
-          'py-2 rounded-xl text-[11px] font-bold bg-slate-800 text-slate-300 transition';
-      });
-      document.getElementById('mbSubPanel_' + subKey).classList.remove('hidden');
-      const activeColors = {
-        discover: 'py-2 rounded-xl text-[11px] font-bold bg-purple-600 text-white transition shadow',
-        master:   'py-2 rounded-xl text-[11px] font-bold bg-cyan-600 text-white transition shadow',
-        slave:    'py-2 rounded-xl text-[11px] font-bold bg-amber-500 text-slate-950 transition shadow'
+    function appendLog(prefix, text) {
+      const box = el('logBox');
+      const line = document.createElement('div');
+      const color = prefix === 'TX' ? 'text-sky-400' : prefix === 'RX' ? 'text-emerald-400' : 'text-slate-400';
+      line.innerHTML = `<span class="${color} font-semibold">[${prefix}]</span> ${text}`;
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function getScale(prefix) {
+      const idx = parseInt(el(`${prefix}VarSelect`).value, 10);
+      if (idx < 5) return ENG_PRESETS[idx];
+      return {
+        min: parseFloat(el(`${prefix}CustMin`).value) || 0,
+        max: parseFloat(el(`${prefix}CustMax`).value) || 100,
+        unit: el(`${prefix}CustUnit`).value || ''
       };
-      document.getElementById('mbSubBtn_' + subKey).className = activeColors[subKey];
-
-      if (subKey === 'discover') sendCmd('MODE:5');
-      else if (subKey === 'master') sendCmd('MODE:4');
-      else if (subKey === 'slave') applyModbusSlaveConfig();
     }
 
-    function goToMasterWithFoundId() {
-      switchModbusSubTab('master');
+    function updateSimEngFromMa(ma) {
+      const s = getScale('sim');
+      const val = s.min + ((ma - 4.0) / 16.0) * (s.max - s.min);
+      el('simEngDisplay').textContent = `${val.toFixed(2)} ${s.unit}`;
+      el('simEngInput').value = val.toFixed(2);
     }
 
-    async function applyModbusSlaveConfig() {
-      const id   = parseInt(document.getElementById('mbsId').value, 10) || 1;
-      const baud = document.getElementById('mbsBaud').value;
-      const par  = document.getElementById('mbsPar').value;
-      const reg  = document.getElementById('mbsReg').value.trim() || '0000';
-      const type = document.getElementById('mbsType').value;
-      const val  = parseFloat(document.getElementById('mbsVal').value) || 0;
-      const ramp = document.getElementById('mbsRamp').checked ? 1 : 0;
-      await sendCmd(`MBS_CFG:${id},${baud},${par},${reg},${type},${val},${ramp}`);
+    function updateInaEng() {
+      if (lastInaMa === null) return;
+      const s = getScale('ina');
+      const val = s.min + ((lastInaMa - 4.0) / 16.0) * (s.max - s.min);
+      el('inaEngDisplay').textContent = `${val.toFixed(2)} ${s.unit}`;
     }
 
-    function maToScaled(ma, minVal, maxVal) {
-      const span = maxVal - minVal;
-      return minVal + ((ma - 4.0) / 16.0) * span;
+    function updatePulseCalc() {
+      const total = parseFloat(el('pulseTotalVol').value) || 0;
+      const factor = parseFloat(el('pulseFactor').value) || 1;
+      const pulses = Math.max(1, Math.round(total / factor));
+      el('pulseCalcDisplay').textContent = `${pulses} pulsos`;
+      return pulses;
     }
 
-    function scaledToMa(engVal, minVal, maxVal) {
-      const span = maxVal - minVal;
-      if (Math.abs(span) < 1e-9) return 4.0;
-      const ma = 4.0 + ((engVal - minVal) / span) * 16.0;
-      return Math.min(21.0, Math.max(0.0, ma));
-    }
-
-    function formatEngNumber(val) {
-      const abs = Math.abs(val);
-      if (abs >= 1000) return val.toFixed(1);
-      if (abs >= 10) return val.toFixed(2);
-      return val.toFixed(3).replace(/\.?0+$/, '') || '0';
-    }
-
-    function updateSimProgressBar(ma) {
-      const pct = Math.min(100, Math.max(0, ((ma - 4.0) / 16.0) * 100));
-      const bar = document.getElementById('simBarFill');
-      bar.style.width = `${pct.toFixed(1)}%`;
-      bar.className = (ma < 3.6 || ma > 20.5)
-        ? 'h-full bg-rose-500 transition-all duration-150'
-        : 'h-full bg-emerald-500 transition-all duration-150';
-    }
-
-    function saveScaleSettings() {
-      try {
-        localStorage.setItem('mt_scales_v3', JSON.stringify({
-          simUnit: document.getElementById('simUnitLabel').value,
-          simMin: parseFloat(document.getElementById('simScaleMin').value),
-          simMax: parseFloat(document.getElementById('simScaleMax').value),
-          readUnit: document.getElementById('readUnitLabel').value,
-          readMin: parseFloat(document.getElementById('readScaleMin').value),
-          readMax: parseFloat(document.getElementById('readScaleMax').value)
-        }));
-      } catch (e) {}
-    }
-
-    function loadScaleSettings() {
-      try {
-        const raw = localStorage.getItem('mt_scales_v3');
-        if (!raw) return;
-        const s = JSON.parse(raw);
-        if (s.simUnit !== undefined) document.getElementById('simUnitLabel').value = s.simUnit;
-        if (!isNaN(s.simMin)) document.getElementById('simScaleMin').value = s.simMin;
-        if (!isNaN(s.simMax)) document.getElementById('simScaleMax').value = s.simMax;
-        if (s.readUnit !== undefined) document.getElementById('readUnitLabel').value = s.readUnit;
-        if (!isNaN(s.readMin)) document.getElementById('readScaleMin').value = s.readMin;
-        if (!isNaN(s.readMax)) document.getElementById('readScaleMax').value = s.readMax;
-      } catch (e) {}
-    }
-
-    function updateSimQuickLabels() {
-      const unit = document.getElementById('simUnitLabel').value.trim() || 'u';
-      const minV = parseFloat(document.getElementById('simScaleMin').value) || 0;
-      const maxV = parseFloat(document.getElementById('simScaleMax').value);
-      const effectiveMax = isNaN(maxV) ? 100 : maxV;
-
-      document.getElementById('lblSimEngUnit').textContent = unit;
-      const pts = [
-        ['qSim0', 4],
-        ['qSim25', 8],
-        ['qSim50', 12],
-        ['qSim75', 16],
-        ['qSim100', 20]
-      ];
-      pts.forEach(([id, ma]) => {
-        const v = maToScaled(ma, minV, effectiveMax);
-        document.getElementById(id).textContent = `${formatEngNumber(v)} ${unit}`;
-      });
-    }
-
-    function syncSimFromMa() {
-      updateSimQuickLabels();
-      const ma = parseFloat(document.getElementById('inputSimMa').value) || 4.0;
-      updateSimProgressBar(ma);
-      const minV = parseFloat(document.getElementById('simScaleMin').value) || 0;
-      const maxV = parseFloat(document.getElementById('simScaleMax').value);
-      const effectiveMax = isNaN(maxV) ? 100 : maxV;
-      const eng = maToScaled(ma, minV, effectiveMax);
-      document.getElementById('inputSimEng').value = eng.toFixed(2);
-    }
-
-    function previewSimFromEng() {
-      const eng = parseFloat(document.getElementById('inputSimEng').value);
-      if (isNaN(eng)) return;
-      const minV = parseFloat(document.getElementById('simScaleMin').value) || 0;
-      const maxV = parseFloat(document.getElementById('simScaleMax').value);
-      const effectiveMax = isNaN(maxV) ? 100 : maxV;
-      const ma = scaledToMa(eng, minV, effectiveMax);
-      document.getElementById('inputSimMa').value = ma.toFixed(2);
-      document.getElementById('sliderSimMa').value = Math.min(20, Math.max(4, ma));
-      updateSimProgressBar(ma);
-    }
-
-    function applyManualSimEng() {
-      previewSimFromEng();
-      const ma = parseFloat(document.getElementById('inputSimMa').value) || 4.0;
-      sendCmd('SIM_MA:' + ma.toFixed(2));
-    }
-
-    function onSimSliderInput(sliderVal) {
-      const ma = parseFloat(sliderVal);
-      document.getElementById('inputSimMa').value = ma.toFixed(2);
-      syncSimFromMa();
-    }
-
-    function setSimUnitPreset(unit, minV, maxV) {
-      document.getElementById('simUnitLabel').value = unit;
-      document.getElementById('simScaleMin').value = minV;
-      document.getElementById('simScaleMax').value = maxV;
-      saveScaleSettings();
-      syncSimFromMa();
-    }
-
-    function focusCustomSimUnit() {
-      const inp = document.getElementById('simUnitLabel');
-      inp.focus();
-      inp.select();
-    }
-
-    function setReadUnitPreset(unit, minV, maxV) {
-      document.getElementById('readUnitLabel').value = unit;
-      document.getElementById('readScaleMin').value = minV;
-      document.getElementById('readScaleMax').value = maxV;
-      saveScaleSettings();
-      refreshInaScaledDisplay();
-    }
-
-    function focusCustomReadUnit() {
-      const inp = document.getElementById('readUnitLabel');
-      inp.focus();
-      inp.select();
-    }
-
-    function refreshInaScaledDisplay() {
-      const unit = document.getElementById('readUnitLabel').value.trim() || 'u';
-      const minV = parseFloat(document.getElementById('readScaleMin').value) || 0;
-      const maxV = parseFloat(document.getElementById('readScaleMax').value);
-      const effectiveMax = isNaN(maxV) ? 120 : maxV;
-      const scaledVal = maToScaled(lastInaMaValue, minV, effectiveMax);
-      document.getElementById('valInaEng').textContent = `${scaledVal.toFixed(2)} ${unit}`;
-      return scaledVal;
-    }
-
-    function drawTrendChart() {
-      const canvas = document.getElementById('inaTrendCanvas');
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      const w = canvas.width;
-      const h = canvas.height;
-      ctx.clearRect(0, 0, w, h);
-
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
-      ctx.lineWidth = 1;
-      [0.2, 0.5, 0.8].forEach(r => {
-        ctx.beginPath();
-        ctx.moveTo(0, h * r);
-        ctx.lineTo(w, h * r);
-        ctx.stroke();
-      });
-
-      if (trendHistory.length < 2) return;
-      ctx.strokeStyle = '#2dd4bf';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      trendHistory.forEach((ma, idx) => {
-        const x = (idx / (trendHistory.length - 1)) * w;
-        const norm = Math.min(1, Math.max(0, (ma - 3.0) / 19.0));
-        const y = h - 6 - norm * (h - 12);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-    }
-
-    function toggleCsvRecording() {
-      csvRecording = !csvRecording;
-      const btn = document.getElementById('btnLogRec');
-      if (csvRecording) {
-        btn.textContent = '■ Detener';
-        btn.className = 'px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-mono font-bold';
-      } else {
-        btn.textContent = '● Grabar';
-        btn.className = 'px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono font-bold text-teal-300';
+    function setConnectedUI(connected) {
+      el('statusDot').className = 'inline-block w-2.5 h-2.5 rounded-full transition-colors ' + (connected ? 'bg-emerald-500' : 'bg-rose-500');
+      el('statusText').textContent = connected ? `Conectado a ${bleDevice?.name || 'MultiTester-ESP32'}` : 'Desconectado — Listo para enlazar por BLE';
+      el('btnConnect').classList.toggle('hidden', connected);
+      el('btnDisconnect').classList.toggle('hidden', !connected);
+      ['btnStatus','btnMenuMode','btnSendSim','btnSendSimEng','btnSimRamp','btnInaRead','btnInaAuto','btnPulseSend','btnPulseStop','btnMbRead','btnMbsStart','btnCalGet','btnCalSet']
+        .forEach((id) => { el(id).disabled = !connected; });
+      if (!connected && inaAutoTimer) {
+        clearInterval(inaAutoTimer);
+        inaAutoTimer = null;
+        el('btnInaAuto').textContent = 'Auto: OFF';
       }
     }
 
-    function clearTrendAndLog() {
-      trendHistory = [];
-      csvRecords = [];
-      document.getElementById('logCount').textContent = '0';
-      drawTrendChart();
+    function parseIncomingLine(line) {
+      const clean = line.trim();
+      if (!clean) return;
+      appendLog('RX', clean);
+
+      const mBat = clean.match(/BAT=([0-9.]+)V\((\d+)%\)/);
+      if (mBat) { el('valBat').textContent = `${mBat[1]} V`; el('valBatPct').textContent = `${mBat[2]} %`; }
+      const mSim = clean.match(/SIM=([0-9.]+)/);
+      if (mSim) {
+        const ma = parseFloat(mSim[1]);
+        el('valSim').textContent = `${mSim[1]} mA`;
+        el('simDisplay').textContent = ma.toFixed(1);
+        el('simRange').value = ma;
+        el('simInput').value = ma.toFixed(1);
+        updateSimEngFromMa(ma);
+      }
+      const mCal = clean.match(/CAL=(\d+),(\d+)/);
+      if (mCal) {
+        el('valCal').textContent = `${mCal[1]} / ${mCal[2]}`;
+        el('calD4').value = mCal[1];
+        el('calD20').value = mCal[2];
+      }
+      if (clean.startsWith('INA=')) {
+        const body = clean.slice(4);
+        if (body === 'ERR') {
+          el('inaMa').textContent = 'ERR';
+          el('inaV').textContent = '--';
+          el('inaMw').textContent = '--';
+          el('inaEngDisplay').textContent = 'Sin INA219';
+        } else {
+          const [ma, v, mw] = body.split(',');
+          lastInaMa = parseFloat(ma);
+          el('inaMa').textContent = `${ma} mA`;
+          el('inaV').textContent = `${v} V`;
+          el('inaMw').textContent = `${mw} mW`;
+          updateInaEng();
+        }
+      }
+      if (clean.startsWith('MB_OK=')) {
+        const [abcd, cdab, u16, i32] = clean.slice(6).split(',');
+        el('mbAbcd').textContent = abcd;
+        el('mbCdab').textContent = cdab;
+        el('mbU16').textContent = u16;
+        el('mbI32').textContent = i32;
+      } else if (clean.startsWith('MB_ERR=')) {
+        ['mbAbcd','mbCdab','mbU16','mbI32'].forEach(id => el(id).textContent = 'SIN RESP');
+      }
     }
 
-    function downloadCsvLog() {
-      if (csvRecords.length === 0) return;
-      const header = 'Timestamp,Modo,Corriente_mA,Voltaje_V,Valor_Escalado,Unidad,Modbus_ID,Modbus_Reg,Modbus_Float32\n';
-      const rows = csvRecords.map(r => r.join(',')).join('\n');
-      const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `MultiTester_Log_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    async function toggleBleConnection() {
-      if (bleDevice && bleDevice.gatt.connected) {
-        bleDevice.gatt.disconnect();
-        return;
-      }
-      if (!navigator.bluetooth) {
-        document.getElementById('oledSecondary').textContent = 'Usa Chrome en Android/PC para Web Bluetooth';
-        return;
-      }
+    async function sendCommand(cmd) {
+      if (!rxChar) { showToast('Primero conecta el ESP32 por BLE.', 'error'); return; }
       try {
-        document.getElementById('statusText').textContent = 'Buscando...';
+        await rxChar.writeValue(encoder.encode(cmd + '\n'));
+        appendLog('TX', cmd);
+      } catch (err) {
+        showToast(`Error enviando: ${err.message}`, 'error');
+      }
+    }
+
+    async function connectBle() {
+      if (!navigator.bluetooth) { showToast('Usa Chrome o Edge para Web Bluetooth.', 'error'); return; }
+      try {
         bleDevice = await navigator.bluetooth.requestDevice({
-          filters: [{ namePrefix: 'MultiTester' }],
+          filters: [{ name: 'MultiTester-ESP32' }],
           optionalServices: [SERVICE_UUID]
         });
-        bleDevice.addEventListener('gattserverdisconnected', onDisconnected);
-
+        bleDevice.addEventListener('gattserverdisconnected', () => {
+          rxChar = null; txChar = null; setConnectedUI(false);
+        });
         const server = await bleDevice.gatt.connect();
         const service = await server.getPrimaryService(SERVICE_UUID);
-        rxCharacteristic = await service.getCharacteristic(RX_CHAR_UUID);
-        txCharacteristic = await service.getCharacteristic(TX_CHAR_UUID);
-
-        await txCharacteristic.startNotifications();
-        txCharacteristic.addEventListener('characteristicvaluechanged', handleTelemetry);
-
-        document.getElementById('statusDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
-        document.getElementById('statusText').textContent = 'Conectado (BLE)';
-        document.getElementById('btnConnect').textContent = 'Desconectar';
-        document.getElementById('btnConnect').className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition';
-
-        switchTab('sim', 1);
+        rxChar = await service.getCharacteristic(RX_UUID);
+        txChar = await service.getCharacteristic(TX_UUID);
+        await txChar.startNotifications();
+        txChar.addEventListener('characteristicvaluechanged', (e) => {
+          rxBuffer += decoder.decode(e.target.value);
+          const lines = rxBuffer.split(/\r?\n/);
+          rxBuffer = lines.pop();
+          lines.forEach(parseIncomingLine);
+        });
+        setConnectedUI(true);
+        showToast('Conectado a MultiTester-ESP32.');
+        await sendCommand('STATUS');
       } catch (err) {
-        document.getElementById('statusText').textContent = 'Error / Cancelado';
+        if (err.name !== 'NotFoundError') showToast(`No se pudo conectar: ${err.message}`, 'error');
       }
     }
 
-    function onDisconnected() {
-      document.getElementById('statusDot').className = 'w-2 h-2 rounded-full bg-rose-500';
-      document.getElementById('statusText').textContent = 'Desconectado';
-      document.getElementById('btnConnect').textContent = 'Conectar BT';
-      document.getElementById('btnConnect').className = 'px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition';
-      document.getElementById('oledModeBadge').textContent = 'LOCAL';
-      document.getElementById('oledPrimary').textContent = 'MultiTester ESP32';
-      document.getElementById('oledSecondary').textContent = 'Control devuelto al equipo físico';
-    }
-
-    async function sendCmd(cmd) {
-      if (!rxCharacteristic) return;
-      try {
-        const encoder = new TextEncoder();
-        await rxCharacteristic.writeValue(encoder.encode(cmd));
-      } catch (e) {}
-    }
-
-    function setQuickMa(val) {
-      document.getElementById('inputSimMa').value = val.toFixed(2);
-      document.getElementById('sliderSimMa').value = val;
-      syncSimFromMa();
-      sendCmd('SIM_MA:' + val.toFixed(2));
-    }
-
-    function applyManualSimMa() {
-      const val = parseFloat(document.getElementById('inputSimMa').value) || 4.0;
-      document.getElementById('sliderSimMa').value = Math.min(20, Math.max(4, val));
-      syncSimFromMa();
-      sendCmd('SIM_MA:' + val.toFixed(2));
-    }
-
-    function toggleSimOutput() {
-      simOnState = !simOnState;
-      sendCmd('SIM_ON:' + (simOnState ? 1 : 0));
-    }
-
-    function toggleSimAutoStep() {
-      simAutoState = !simAutoState;
-      sendCmd('SIM_AUTO:' + (simAutoState ? 1 : 0));
-    }
-
-    function nudgeCalDac(field, delta) {
-      calManualDirty = true;
-      const inp = document.getElementById(field === 'dac4' ? 'inputCalDac4' : 'inputCalDac20');
-      const minV = field === 'dac4' ? 0 : 80;
-      const maxV = field === 'dac4' ? 120 : 255;
-      const next = Math.min(maxV, Math.max(minV, (parseInt(inp.value, 10) || 0) + delta));
-      inp.value = next;
-    }
-
-    async function saveManualDacCal() {
-      const d4  = parseInt(document.getElementById('inputCalDac4').value, 10) || 31;
-      const d20 = parseInt(document.getElementById('inputCalDac20').value, 10) || 155;
-      calManualDirty = false;
-      await sendCmd(`CAL_SET:${d4},${d20}`);
-    }
-
-    async function testCalPoint(targetMa) {
-      await saveManualDacCal();
-      await new Promise(r => setTimeout(r, 40));
-      await sendCmd('SIM_MA:' + targetMa.toFixed(2));
-    }
-
-    async function resetManualDacCal() {
-      calManualDirty = false;
-      document.getElementById('inputCalDac4').value = 31;
-      document.getElementById('inputCalDac20').value = 155;
-      await sendCmd('CAL_RESET');
-    }
-
-    async function togglePulseCont() {
-      pulseContState = !pulseContState;
-      await sendCmd('MODE:3');
-      await new Promise(r => setTimeout(r, 30));
-      await sendCmd('PULSE_MODE:' + (pulseContState ? 1 : 0));
-    }
-
-    function applyManualPulseCount() {
-      const pulses = Math.max(1, parseInt(document.getElementById('inputPulseCnt').value, 10) || 1);
-      document.getElementById('inputPulseCnt').value = pulses;
-      sendCmd('PULSE_CNT:' + pulses);
-    }
-
-    async function fireBurstWithCurrentCount() {
-      const hz = parseFloat(document.getElementById('inputPulseHz').value) || 1.0;
-      const pulses = Math.max(1, parseInt(document.getElementById('inputPulseCnt').value, 10) || 1);
-      document.getElementById('inputPulseCnt').value = pulses;
-      await sendCmd('MODE:3');
-      await new Promise(r => setTimeout(r, 35));
-      await sendCmd('PULSE_HZ:' + hz);
-      await new Promise(r => setTimeout(r, 35));
-      await sendCmd('PULSE_CNT:' + pulses);
-      await new Promise(r => setTimeout(r, 35));
-      await sendCmd('PULSE_FIRE');
-    }
-
-    function setQuickVolumePreset(lPerPulse, targetLiters) {
-      document.getElementById('inputLitrosPorPulso').value = lPerPulse;
-      document.getElementById('inputVolumenLitros').value = targetLiters;
-      recalcVolumePulses();
-    }
-
-    function getCalculatedVolumePulses() {
-      const lPerPulse = parseFloat(document.getElementById('inputLitrosPorPulso').value) || 100;
-      const targetLiters = parseFloat(document.getElementById('inputVolumenLitros').value) || 0;
-      return Math.max(1, Math.round(targetLiters / lPerPulse));
-    }
-
-    function recalcVolumePulses() {
-      const lPerPulse = parseFloat(document.getElementById('inputLitrosPorPulso').value) || 100;
-      const targetLiters = parseFloat(document.getElementById('inputVolumenLitros').value) || 0;
-      const hz = parseFloat(document.getElementById('inputPulseHz').value) || 1.0;
-      const pulses = getCalculatedVolumePulses();
-      const m3 = targetLiters / 1000;
-      const durationSec = pulses / hz;
-      const flowLs = lPerPulse * hz;
-      const flowM3h = (flowLs * 3600) / 1000;
-
-      document.getElementById('volCalcSummary').textContent = `${m3.toFixed(2)} m³ = ${pulses} pulsos (${durationSec.toFixed(1)}s)`;
-      document.getElementById('volFlowEquivalent').textContent = `${flowLs.toFixed(1)} L/s (${flowM3h.toFixed(1)} m³/h)`;
-    }
-
-    async function fireCalculatedVolume() {
-      recalcVolumePulses();
-      const hz = parseFloat(document.getElementById('inputPulseHz').value) || 1.0;
-      const pulses = getCalculatedVolumePulses();
-      await sendCmd('MODE:3');
-      await new Promise(r => setTimeout(r, 35));
-      await sendCmd('PULSE_HZ:' + hz);
-      await new Promise(r => setTimeout(r, 35));
-      await sendCmd('PULSE_CNT:' + pulses);
-      await new Promise(r => setTimeout(r, 35));
-      await sendCmd('PULSE_FIRE');
-    }
-
-    async function syncMbParamsAndRun(actionCmd) {
-      mbScanningActive = true;
-      mbDiscoverActive = false;
-      mbScanFinishedEmpty = false;
-      document.getElementById('mbFoundBadge').textContent = 'ESCANEANDO...';
-      document.getElementById('oledPrimary').textContent = 'Escaneando RS-485...';
-      document.getElementById('oledSecondary').textContent = 'Probando registro e IDs...';
-      await sendCmd('MB_ID:' + document.getElementById('inputMbId').value);
-      await sendCmd('MB_REG:' + document.getElementById('inputMbReg').value);
-      await sendCmd('MB_FC:' + document.getElementById('selMbFc').value);
-      await sendCmd('MB_BAUD:' + document.getElementById('selMbBaud').value);
-      await sendCmd('MB_PAR:' + document.getElementById('selMbPar').value);
-      await sendCmd('MB_TYPE:' + document.getElementById('selMbType').value);
-      await sendCmd(actionCmd);
-    }
-
-    async function readModbusRegisterDirect() {
-      mbScanningActive = true;
-      mbDiscoverActive = false;
-      mbScanFinishedEmpty = false;
-      document.getElementById('mbFoundBadge').textContent = 'LEYENDO...';
-      await sendCmd('MB_ID:' + document.getElementById('inputMbId').value);
-      await sendCmd('MB_REG:' + document.getElementById('inputMbReg').value);
-      await sendCmd('MB_FC:' + document.getElementById('selMbFc').value);
-      await sendCmd('MB_BAUD:' + document.getElementById('selMbBaud').value);
-      await sendCmd('MB_PAR:' + document.getElementById('selMbPar').value);
-      await sendCmd('MB_TYPE:' + document.getElementById('selMbType').value);
-      await sendCmd('MB_READ_NOW');
-    }
-
-    async function writeModbusRegisterCmd() {
-      const wType = document.getElementById('selMbWriteType').value;
-      const wVal  = parseFloat(document.getElementById('inputMbWriteVal').value) || 0;
-      document.getElementById('mbWriteBadge').textContent = 'ESCRIBIENDO...';
-      await sendCmd('MB_ID:' + document.getElementById('inputMbId').value);
-      await sendCmd('MB_REG:' + document.getElementById('inputMbReg').value);
-      await sendCmd('MB_BAUD:' + document.getElementById('selMbBaud').value);
-      await sendCmd('MB_PAR:' + document.getElementById('selMbPar').value);
-      await sendCmd(`MB_WRITE:${wType},${wVal}`);
-    }
-
-    async function startBlindDiscovery() {
-      if (mbDiscoverActive) {
-        await sendCmd('MB_DISC_STOP');
-        return;
-      }
-      mbScanningActive = true;
-      mbDiscoverActive = true;
-      mbScanFinishedEmpty = false;
-      const isFull = document.getElementById('chkDiscFullRange').checked;
-      const btn = document.getElementById('btnMbDiscover');
-      btn.textContent = 'Detener';
-      btn.className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shrink-0';
-
-      document.getElementById('discResId').textContent = '...';
-      document.getElementById('discResBaud').textContent = '...';
-      document.getElementById('discResPar').textContent = '...';
-      document.getElementById('oledPrimary').textContent = isFull ? 'Buscando IDs (1..247)...' : 'Buscando IDs en red...';
-      document.getElementById('oledSecondary').textContent = 'Escaneo no bloqueante en curso...';
-
-      await sendCmd(isFull ? 'MB_DISCOVER_FULL' : 'MB_DISCOVER');
-    }
-
-    function handleTelemetry(event) {
-      const text = new TextDecoder().decode(event.target.value);
-      try {
-        const d = JSON.parse(text);
-        document.getElementById('batBadge').textContent = `${d.bat.toFixed(2)}V (${d.bpct}%)`;
-
-        const modeNames = ['REMOTO', 'SIM 4-20mA', 'LEER INA219', 'PULSOS NPN', 'MAESTRO RS-485', 'AUTO-ID MODBUS', 'ESCLAVO RS-485', 'CALIBRACIÓN'];
-        document.getElementById('oledModeBadge').textContent = modeNames[d.m] || 'ACTIVO';
-
-        simOnState = d.son === 1;
-        simAutoState = d.sauto === 1;
-        document.getElementById('btnSimToggle').textContent = simOnState ? 'SALIDA: ON' : 'SALIDA: OFF';
-        document.getElementById('btnSimAuto').className = simAutoState
-          ? 'px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-mono font-bold'
-          : 'px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-mono font-bold';
-
-        if (simAutoState) {
-          document.getElementById('inputSimMa').value = d.sim.toFixed(2);
-          document.getElementById('sliderSimMa').value = Math.min(20, Math.max(4, d.sim));
-          syncSimFromMa();
-        }
-
-        document.getElementById('calBadge').textContent = d.cal === 1 ? 'CAL: AUTO NVS' : 'CAL: DEF';
-        document.getElementById('calSetMa').textContent = `${d.sim.toFixed(2)} mA`;
-        document.getElementById('calReadMa').textContent = `${d.ina.toFixed(2)} mA`;
-        document.getElementById('calDacVal').textContent = d.dac;
-        if (!calManualDirty && d.dac4 !== undefined && d.dac20 !== undefined) {
-          document.getElementById('inputCalDac4').value = Math.round(d.dac4);
-          document.getElementById('inputCalDac20').value = Math.round(d.dac20);
-        }
-
-        lastInaMaValue = d.ina;
-        document.getElementById('valInaMa').textContent = `${d.ina.toFixed(2)} mA`;
-        document.getElementById('valInaV').textContent = `${d.vbus.toFixed(2)} V`;
-        const spanPct = Math.max(0, Math.min(100, ((d.ina - 4) / 16) * 100));
-        document.getElementById('valInaPct').textContent = `${spanPct.toFixed(1)}%`;
-
-        const inaBar = document.getElementById('inaBarFill');
-        inaBar.style.width = `${spanPct.toFixed(1)}%`;
-
-        const diagBadge = document.getElementById('inaDiagBadge');
-        if (d.ina < 0.2 && d.vbus > 5.0) {
-          diagBadge.textContent = 'LAZO ABIERTO';
-          diagBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 font-bold';
-          inaBar.className = 'h-full bg-rose-500 transition-all duration-150';
-        } else if (d.ina >= 0.2 && d.ina < 3.6) {
-          diagBadge.textContent = 'FALLA BAJA (<3.6mA)';
-          diagBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 font-bold';
-          inaBar.className = 'h-full bg-rose-500 transition-all duration-150';
-        } else if (d.ina > 20.5) {
-          diagBadge.textContent = 'FALLA ALTA (>20.5mA)';
-          diagBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 font-bold';
-          inaBar.className = 'h-full bg-rose-500 transition-all duration-150';
-        } else {
-          diagBadge.textContent = 'NORMAL';
-          diagBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-teal-300';
-          inaBar.className = 'h-full bg-teal-400 transition-all duration-150';
-        }
-        const scaledInaNow = refreshInaScaledDisplay();
-
-        if (d.m === 2) {
-          trendHistory.push(d.ina);
-          if (trendHistory.length > 80) trendHistory.shift();
-          drawTrendChart();
-        }
-        if (csvRecording) {
-          const readUnit = document.getElementById('readUnitLabel').value.trim() || 'u';
-          csvRecords.push([
-            new Date().toISOString(),
-            modeNames[d.m] || d.m,
-            d.ina.toFixed(3),
-            d.vbus.toFixed(2),
-            scaledInaNow.toFixed(3),
-            readUnit,
-            d.mbid,
-            `0x${d.mbreg}`,
-            d.mbf1
-          ]);
-          document.getElementById('logCount').textContent = csvRecords.length;
-        }
-
-        if (d.txh !== undefined) document.getElementById('mbSniffTx').textContent = d.txh;
-        if (d.rxh !== undefined) document.getElementById('mbSniffRx').textContent = d.rxh;
-
-        if (d.mbwok !== undefined) {
-          const wb = document.getElementById('mbWriteBadge');
-          if (d.mbwok === 1) {
-            wb.textContent = 'ESCRITO OK';
-            wb.className = 'text-[10px] font-mono text-emerald-400 font-bold';
-          } else if (d.mbwok === -1) {
-            wb.textContent = 'ERROR ESCRITURA';
-            wb.className = 'text-[10px] font-mono text-rose-400 font-bold';
-          }
-        }
-
-        pulseContState = d.pc === 1;
-        document.getElementById('valPulseTotal').textContent = d.pt;
-        document.getElementById('btnPulseCont').className = pulseContState
-          ? 'py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs'
-          : 'py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-xs';
-
-        const simUnit = document.getElementById('simUnitLabel').value.trim() || 'mA';
-        const simMin = parseFloat(document.getElementById('simScaleMin').value) || 0;
-        const simMax = parseFloat(document.getElementById('simScaleMax').value);
-        const simScaled = maToScaled(d.sim, simMin, isNaN(simMax) ? 100 : simMax);
-
-        const readUnit = document.getElementById('readUnitLabel').value.trim() || 'mA';
-        const readMin = parseFloat(document.getElementById('readScaleMin').value) || 0;
-        const readMax = parseFloat(document.getElementById('readScaleMax').value);
-        const readScaled = maToScaled(d.ina, readMin, isNaN(readMax) ? 120 : readMax);
-
-        if (d.m === 1) {
-          document.getElementById('oledPrimary').textContent = simOnState
-            ? `${d.sim.toFixed(2)} mA (${simScaled.toFixed(2)} ${simUnit})`
-            : 'OFF (0.00 mA)';
-          document.getElementById('oledSecondary').textContent = `DAC: ${d.dac} | Span: ${(((d.sim - 4) / 16) * 100).toFixed(0)}%${simAutoState ? ' [AUTO]' : ''}`;
-        } else if (d.m === 2) {
-          document.getElementById('oledPrimary').textContent = `${readScaled.toFixed(2)} ${readUnit} (${d.ina.toFixed(2)} mA)`;
-          document.getElementById('oledSecondary').textContent = `V Lazo: ${d.vbus.toFixed(2)} V | Span: ${spanPct.toFixed(1)}%`;
-        } else if (d.m === 3) {
-          document.getElementById('oledPrimary').textContent = `${d.pt} pulsos`;
-          document.getElementById('oledSecondary').textContent = `${pulseContState ? 'CONTINUO' : 'RÁFAGA'} @ ${d.pf.toFixed(1)} Hz`;
-        } else if (d.m === 4 || d.m === 5) {
-          const isRunning = d.mbdr === 1;
-          const isDiscFound = d.mbdf === 1;
-          const btn = document.getElementById('btnMbDiscover');
-
-          if (isRunning) {
-            mbDiscoverActive = true;
-            btn.textContent = 'Detener';
-            btn.className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shrink-0';
-            document.getElementById('oledPrimary').textContent = 'Escaneando IDs...';
-            document.getElementById('oledSecondary').textContent = 'Toca "Detener" si deseas cancelar';
-            return;
-          } else if (mbDiscoverActive) {
-            mbDiscoverActive = false;
-            mbScanningActive = false;
-            mbScanFinishedEmpty = !isDiscFound;
-            btn.textContent = 'Buscar ID';
-            btn.className = 'px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shrink-0 shadow';
-          }
-
-          if (isDiscFound || d.mbf) {
-            document.getElementById('inputMbId').value = d.mbid;
-            document.getElementById('selMbBaud').value = d.mbb;
-            document.getElementById('selMbPar').value = d.mbp;
-            if (d.mbfc !== undefined) {
-              document.getElementById('selMbFc').value = String(d.mbfc);
-            }
-            if (d.mbt !== undefined) {
-              document.getElementById('selMbType').value = String(d.mbt);
-            }
-            if (isDiscFound) {
-              document.getElementById('discResId').textContent = `ID ${d.mbid}`;
-              document.getElementById('discResBaud').textContent = `${BAUD_LABELS[d.mbb] || d.mbb} bps`;
-              document.getElementById('discResPar').textContent = `${PAR_LABELS[d.mbp] || d.mbp} FC0${d.mbfc || 3}`;
-            }
-          } else if (mbScanFinishedEmpty) {
-            document.getElementById('discResId').textContent = 'N/A';
-            document.getElementById('discResBaud').textContent = '--';
-            document.getElementById('discResPar').textContent = '--';
-          }
-
-          document.getElementById('mbFoundBadge').textContent = d.mbf
-            ? `ID:${d.mbid} FC0${d.mbfc || 3} OK`
-            : (mbScanFinishedEmpty ? 'SIN RESPUESTA' : 'EN ESPERA');
-          document.getElementById('mbResFloat').textContent = `${d.mbf1} / ${d.mbf2}`;
-          document.getElementById('mbResLong').textContent = `${d.mbl1} / ${d.mbl2}`;
-          document.getElementById('mbResUint').textContent = `${d.mbu} / ${d.mbs !== undefined ? d.mbs : d.mbu}`;
-          document.getElementById('mbResDouble').textContent = d.mbd !== undefined ? d.mbd : '--';
-
-          if (d.m === 5) {
-            if (isDiscFound) {
-              document.getElementById('oledPrimary').textContent = `ID:${d.mbid} (${BAUD_LABELS[d.mbb]} ${PAR_LABELS[d.mbp]})`;
-              document.getElementById('oledSecondary').textContent = `Dispositivo detectado (FC0${d.mbfc || 3})`;
-            } else if (mbScanFinishedEmpty) {
-              document.getElementById('oledPrimary').textContent = 'Ningún ID respondió';
-              document.getElementById('oledSecondary').textContent = 'Revisa polaridad A/B o alimentación';
-            } else {
-              document.getElementById('oledPrimary').textContent = 'Auto-ID Listo';
-              document.getElementById('oledSecondary').textContent = 'Presiona "Buscar ID" para escanear';
-            }
-          } else {
-            if (d.mbf) {
-              const dtype = d.mbt !== undefined ? String(d.mbt) : document.getElementById('selMbType').value;
-              let mainValStr = `F:${d.mbf1}`;
-              if (dtype === '0') mainValStr = `U16:${d.mbu}`;
-              else if (dtype === '2') mainValStr = `L32:${d.mbl1}`;
-              else if (dtype === '3') mainValStr = `D64:${d.mbd}`;
-
-              document.getElementById('oledPrimary').textContent = `ID:${d.mbid} Hallado`;
-              document.getElementById('oledSecondary').textContent = `Reg 0x${d.mbreg} (FC0${d.mbfc || 3}) | ${mainValStr}`;
-            } else {
-              document.getElementById('oledPrimary').textContent = 'Maestro RS-485 Listo';
-              document.getElementById('oledSecondary').textContent = 'Configura ID/Reg y toca Leer Registro';
-            }
-          }
-        } else if (d.m === 6) {
-          document.getElementById('mbsPollCnt').textContent = d.mbsp || 0;
-          document.getElementById('oledPrimary').textContent = `Esclavo ID:${d.mbsid} = ${d.mbsval}`;
-          document.getElementById('oledSecondary').textContent = `Reg 0x${d.mbsreg} | Consultas recibidas: ${d.mbsp || 0}`;
-        } else if (d.m === 7) {
-          document.getElementById('oledPrimary').textContent = `SET:${d.sim.toFixed(2)} | INA:${d.ina.toFixed(2)}`;
-          document.getElementById('oledSecondary').textContent = `ERR: ${(d.ina - d.sim).toFixed(2)} mA | DAC: ${d.dac}`;
-        } else {
-          document.getElementById('oledPrimary').textContent = 'Control Remoto Activo';
-          document.getElementById('oledSecondary').textContent = `Batería: ${d.bat.toFixed(2)}V (${d.bpct}%)`;
-        }
-      } catch (e) {}
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      loadScaleSettings();
-      syncSimFromMa();
-      refreshInaScaledDisplay();
-      recalcVolumePulses();
-      drawTrendChart();
+    // Pestañas
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = 'tab-btn py-2 px-1 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition';
+        });
+        btn.className = 'tab-btn py-2 px-1 rounded-xl text-xs font-semibold bg-emerald-600 text-white transition';
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        el(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      });
     });
+
+    // Eventos BLE / Generales
+    el('btnConnect').addEventListener('click', connectBle);
+    el('btnDisconnect').addEventListener('click', () => bleDevice?.gatt.connected && bleDevice.gatt.disconnect());
+    el('btnStatus').addEventListener('click', () => sendCommand('STATUS'));
+    el('btnMenuMode').addEventListener('click', () => sendCommand('MODE=MENU'));
+    el('btnCalGet').addEventListener('click', () => sendCommand('CAL_GET'));
+    el('btnClearLog').addEventListener('click', () => el('logBox').innerHTML = '');
+
+    // Eventos SIM 4-20
+    el('simVarSelect').addEventListener('change', () => {
+      el('simCustomBox').classList.toggle('hidden', el('simVarSelect').value !== '5');
+      updateSimEngFromMa(parseFloat(el('simInput').value) || 4.0);
+    });
+    ['simCustMin','simCustMax','simCustUnit'].forEach(id => el(id).addEventListener('input', () => updateSimEngFromMa(parseFloat(el('simInput').value) || 4.0)));
+
+    el('simRange').addEventListener('input', (e) => {
+      const ma = parseFloat(e.target.value);
+      el('simDisplay').textContent = ma.toFixed(1);
+      el('simInput').value = ma.toFixed(1);
+      updateSimEngFromMa(ma);
+    });
+    el('simInput').addEventListener('input', (e) => {
+      const ma = parseFloat(e.target.value);
+      if (!isNaN(ma)) { el('simDisplay').textContent = ma.toFixed(1); el('simRange').value = ma; updateSimEngFromMa(ma); }
+    });
+    el('btnSendSim').addEventListener('click', () => {
+      const ma = Math.min(21, Math.max(3, parseFloat(el('simInput').value) || 4));
+      sendCommand(`SIM=${ma.toFixed(1)}`);
+    });
+    el('btnSendSimEng').addEventListener('click', () => {
+      const s = getScale('sim');
+      const val = parseFloat(el('simEngInput').value) || 0;
+      const ma = Math.min(21, Math.max(3, 4 + ((val - s.min) / (s.max - s.min || 1)) * 16));
+      el('simDisplay').textContent = ma.toFixed(1);
+      el('simRange').value = ma;
+      el('simInput').value = ma.toFixed(1);
+      updateSimEngFromMa(ma);
+      sendCommand(`SIM=${ma.toFixed(1)}`);
+    });
+    el('btnSimRamp').addEventListener('click', () => {
+      simRampOn = !simRampOn;
+      el('btnSimRamp').textContent = simRampOn ? 'Detener' : 'Rampa';
+      sendCommand(`SIM_RAMP=${simRampOn ? 1 : 0}`);
+    });
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ma = parseFloat(btn.dataset.ma);
+        el('simDisplay').textContent = ma.toFixed(1);
+        el('simRange').value = ma;
+        el('simInput').value = ma.toFixed(1);
+        updateSimEngFromMa(ma);
+        if (rxChar) sendCommand(`SIM=${ma.toFixed(1)}`);
+      });
+    });
+
+    // Eventos INA219
+    el('inaVarSelect').addEventListener('change', () => {
+      el('inaCustomBox').classList.toggle('hidden', el('inaVarSelect').value !== '5');
+      updateInaEng();
+    });
+    ['inaCustMin','inaCustMax','inaCustUnit'].forEach(id => el(id).addEventListener('input', updateInaEng));
+    el('btnInaRead').addEventListener('click', () => sendCommand('INA_READ'));
+    el('btnInaAuto').addEventListener('click', () => {
+      if (inaAutoTimer) {
+        clearInterval(inaAutoTimer); inaAutoTimer = null;
+        el('btnInaAuto').textContent = 'Auto: OFF';
+      } else {
+        sendCommand('INA_READ');
+        inaAutoTimer = setInterval(() => sendCommand('INA_READ'), 1000);
+        el('btnInaAuto').textContent = 'Auto: ON';
+      }
+    });
+
+    // Eventos Pulsos
+    ['pulseTotalVol','pulseFactor'].forEach(id => el(id).addEventListener('input', updatePulseCalc));
+    el('btnPulseSend').addEventListener('click', () => {
+      const cnt = updatePulseCalc();
+      const hz = Math.min(500, Math.max(1, parseInt(el('pulseHz').value, 10) || 1));
+      sendCommand(`PULSE=${cnt},${hz}`);
+    });
+    el('btnPulseStop').addEventListener('click', () => sendCommand('PULSE_STOP'));
+
+    // Eventos RS-485
+    el('btnMbRead').addEventListener('click', () => {
+      const cmd = `MB_READ=${el('mbId').value},${el('mbBaud').value},${el('mbPar').value},${el('mbFc').value},${el('mbReg').value.trim() || '0000'}`;
+      sendCommand(cmd);
+    });
+    el('btnMbsStart').addEventListener('click', () => {
+      const cmd = `MB_SLAVE=${el('mbsId').value},${el('mbsBaud').value},${el('mbsPar').value},${el('mbsReg').value.trim() || '0000'},${el('mbsType').value},${el('mbsVal').value}`;
+      sendCommand(cmd);
+    });
+
+    // Calibración DAC
+    el('btnCalSet').addEventListener('click', () => {
+      const d4 = Math.min(200, Math.max(0, parseInt(el('calD4').value, 10) || 0));
+      const d20 = Math.min(255, Math.max(50, parseInt(el('calD20').value, 10) || 255));
+      sendCommand(`CAL_SET=${d4},${d20}`);
+    });
+
+    updateSimEngFromMa(4.0);
+    updatePulseCalc();
   </script>
 </body>
 </html>
